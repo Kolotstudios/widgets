@@ -7,7 +7,9 @@
 <title>קליפ מהבית – אולפני קולות</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700;800&display=swap">
 <style>
-/* Participant page: each person films their own lines, phone held sideways, song playing from the phone. */
+/* Participant page. Every line has two steps:
+   1) the voice: recorded with headphones, clean, like the family karaoke;
+   2) the picture: filmed sideways without headphones, the phone plays the song together with your own recorded voice, you sing along. */
 :root{--bg:#16111c;--paper:#201929;--ink:#f0eaf5;--muted:#a99db6;--line:#382d45;--accent:#b78bf0;--gold:#ffd166;--rec:#f0566b;--ok:#5cc58a;--f:"Rubik",system-ui,Arial,sans-serif}
 *{box-sizing:border-box}[hidden]{display:none!important}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 var(--f);-webkit-tap-highlight-color:transparent}
@@ -18,39 +20,54 @@ p{margin:0}.muted{color:var(--muted)}
 .card{background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:16px;display:grid;gap:12px}
 .btn{border:0;border-radius:14px;padding:14px 18px;font:600 18px var(--f);background:var(--accent);color:#1b1325;cursor:pointer;text-decoration:none;text-align:center;display:inline-flex;align-items:center;justify-content:center;gap:8px}
 .btn.rec{background:var(--rec);color:#fff}.btn.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line)}.btn.ok{background:var(--ok);color:#0d2416}
-.btn.small{font-size:15px;padding:9px 13px;border-radius:11px}
-.btn:disabled{opacity:.45}
-.tips{margin:0;padding-inline-start:22px;display:grid;gap:6px}
-.tips b{color:var(--gold)}
+.btn.small{font-size:15px;padding:9px 12px;border-radius:11px}
+.btn:disabled{opacity:.4}
+.steps{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.step{border:1.5px solid var(--line);border-radius:14px;padding:12px;display:grid;gap:4px;background:#1a1422}
+.step b{font-size:17px}.step .muted{font-size:14px}
 .items{display:grid;gap:8px}
-.it{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;padding:12px 14px;border:1.5px solid var(--line);border-radius:14px;background:#1a1422;cursor:pointer}
+.it{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:center;padding:12px 14px;border:1.5px solid var(--line);border-radius:14px;background:#1a1422}
 .it .no{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:#2d2340;font-weight:700;font-size:15px}
 .it.done .no{background:var(--ok);color:#0d2416}
 .it .tx{font-size:18px;font-weight:600;line-height:1.35}
 .it .sub{font-size:13px;color:var(--muted)}
 .it .who{font-size:13px;color:var(--gold);font-weight:600}
+.it .acts{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap}
+.it .acts .btn{flex:1;min-width:140px}
+.btn.did{background:#1d2b22;color:var(--ok);border:1.5px solid #2f5c3e}
 .prog{height:8px;border-radius:99px;background:#2d2340;overflow:hidden}.prog i{display:block;height:100%;width:0;background:var(--ok);transition:width .3s}
-/* full-screen camera */
-#cam{position:fixed;inset:0;background:#000;z-index:20}
+/* full-screen stages */
+.stage{position:fixed;inset:0;z-index:20}
+#cam{background:#000}
 #cam video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 #live{transform:scaleX(-1)}
 .ov{position:absolute;left:0;right:0;text-align:center;pointer-events:none;text-shadow:0 2px 10px #000}
-#cTop{top:max(10px,env(safe-area-inset-top));font:600 16px var(--f);color:#fff;padding:0 70px}
-#cCount{inset:0;display:grid;place-items:center;font:800 150px var(--f);color:var(--gold)}
-#cLyr{bottom:0;padding:16px 18px 26px;background:linear-gradient(#0000,#000d 40%)}
-#cCur{font:800 clamp(24px,5vw,40px)/1.25 var(--f);color:#fff}
-#cCur span.on{color:var(--gold)}
-#cCur.wait{color:#ffffffa0}
-#cNext{font:500 17px var(--f);color:#ffffff90;min-height:1.4em}
-#cDot{position:absolute;top:14px;right:14px;width:18px;height:18px;border-radius:50%;background:var(--rec);animation:b 1s infinite}
+.top{top:max(10px,env(safe-area-inset-top));font:600 16px var(--f);color:#fff;padding:0 120px}
+.count{inset:0;display:grid;place-items:center;font:800 150px var(--f);color:var(--gold)}
+.lyr{bottom:0;padding:16px 18px 26px;background:linear-gradient(#0000,#000d 40%)}
+.cur{font:800 clamp(24px,5vw,40px)/1.25 var(--f);color:#fff}
+.cur span.on{color:var(--gold)}
+.cur.wait{color:#ffffffa0}
+.nxt{font:500 17px var(--f);color:#ffffff90;min-height:1.4em}
+.dot{position:absolute;top:14px;right:14px;width:18px;height:18px;border-radius:50%;background:var(--rec);animation:b 1s infinite}
 @keyframes b{50%{opacity:.25}}
-#cBar{position:absolute;left:0;right:0;bottom:0;height:5px;background:#ffffff22}#cBar i{display:block;height:100%;width:0;background:var(--rec)}
-#cCtl{position:absolute;left:0;right:0;bottom:calc(22px + env(safe-area-inset-bottom));display:flex;gap:10px;justify-content:center;flex-wrap:wrap;padding:0 14px}
-#cClose{position:absolute;top:max(8px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));z-index:3}
-#cMsg{position:absolute;inset:auto 0 50%;text-align:center;font:600 18px var(--f);color:#fff;text-shadow:0 2px 8px #000;padding:0 20px}
-#rv{position:absolute;inset:0;display:grid;grid-template-columns:1.6fr 1fr;gap:14px;padding:14px max(14px,env(safe-area-inset-right)) 14px max(14px,env(safe-area-inset-left));background:var(--bg);align-items:center}
-#rv video{position:static;width:100%;height:auto;max-height:calc(100dvh - 28px);border-radius:14px;background:#000}
-#rv .side{display:grid;gap:10px}
+.pbar{position:absolute;left:0;right:0;bottom:0;height:5px;background:#ffffff22}.pbar i{display:block;height:100%;width:0;background:var(--rec)}
+.ctl{position:absolute;left:0;right:0;bottom:calc(22px + env(safe-area-inset-bottom));display:flex;gap:10px;justify-content:center;flex-wrap:wrap;padding:0 14px}
+.close{position:absolute;top:max(8px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));z-index:3;background:#0008!important;color:#fff!important}
+.msg{position:absolute;inset:auto 0 50%;text-align:center;font:600 18px var(--f);color:#fff;text-shadow:0 2px 8px #000;padding:0 20px}
+.rv{position:absolute;inset:0;display:grid;grid-template-columns:1.6fr 1fr;gap:14px;padding:14px max(14px,env(safe-area-inset-right)) 14px max(14px,env(safe-area-inset-left));background:var(--bg);align-items:center}
+#cam .rv video{position:static;inset:auto;width:100%;height:auto;max-height:calc(100dvh - 28px);border-radius:14px;background:#000}
+.rv .side{display:grid;gap:10px}
+/* voice stage: works in any orientation */
+#aud{background:radial-gradient(circle at 50% 30%,#2b1450,#120a22 70%);display:grid;place-items:center}
+#aud .box{width:min(760px,94vw);display:grid;gap:14px;text-align:center;padding:60px 0 30px}
+#aud .cur{font-size:clamp(26px,6vw,42px)}
+#aud .count{position:fixed}
+#aHead{display:grid;gap:8px;background:#0006;border:1px solid var(--line);border-radius:16px;padding:14px;text-align:right}
+#aHead label{display:flex;gap:10px;align-items:center;font-weight:600}
+#aHead input{width:22px;height:22px}
+.meter{height:10px;border-radius:99px;background:#ffffff1a;overflow:hidden}.meter i{display:block;height:100%;width:0;background:var(--ok);transition:width .05s}
+#aRv{display:grid;gap:10px}
 #rotate{position:fixed;inset:0;background:var(--bg);z-index:40;display:grid;place-items:center;text-align:center;padding:24px}
 #rotate .ph{width:70px;height:120px;border:5px solid var(--gold);border-radius:14px;margin:0 auto 18px;animation:r 2.2s infinite}
 @keyframes r{0%,25%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
@@ -58,7 +75,6 @@ p{margin:0}.muted{color:var(--muted)}
 .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none;z-index:60;max-width:90vw;text-align:center}
 .toast.show{opacity:1}
 .err{color:#ff9aa8;font-weight:600}
-select{font:inherit;background:#1a1422;color:var(--ink);border:1.5px solid var(--line);border-radius:10px;padding:8px}
 </style>
 </head>
 <body>
@@ -71,35 +87,57 @@ select{font:inherit;background:#1a1422;color:var(--ink);border:1.5px solid var(-
   <section class="card" id="intro" hidden>
     <h2 id="hello"></h2>
     <p class="muted" id="introTxt"></p>
-    <ol class="tips">
-      <li>מחזיקים את הטלפון <b>לרוחב</b>, בגובה העיניים, כשהפנים במרכז.</li>
-      <li><b>בלי אוזניות</b> – השיר יוצא מהרמקול של הטלפון. ככה המערכת מסנכרנת אתכם לשיר בדיוק. מגבירים את הווליום עד הסוף.</li>
-      <li>שרים <b>בקול</b> ובחיוך, כאילו זה ההופעה שלכם 🙂</li>
-      <li>מקום מואר, עם האור מולכם ולא מאחוריכם. אפשר לצלם כל שורה במקום אחר – זה רק מוסיף לקליפ.</li>
-      <li>לפני כל שורה יש ספירה לאחור והשיר מתחיל קצת לפני. לא אהבתם? מצלמים שוב, כמה פעמים שרוצים.</li>
-    </ol>
+    <div class="steps">
+      <div class="step"><b>🎙 שלב 1 – הקלטה</b><span class="muted"><b style="color:var(--gold);font-size:14px">עם אוזניות</b> (עדיף עם חוט). שרים את השורה על השיר, שומעים, ומקליטים שוב אם צריך. זה הקול שייכנס לקליפ.</span></div>
+      <div class="step"><b>🎥 שלב 2 – צילום</b><span class="muted"><b style="color:var(--gold);font-size:14px">בלי אוזניות</b>, הטלפון לרוחב. השיר מתנגן מהרמקול יחד עם הקול שהקלטתם, ואתם שרים איתו מול המצלמה.</span></div>
+    </div>
+    <p class="muted" style="font-size:15px">מקום שקט להקלטה, מקום מואר ויפה לצילום – אפשר לצלם כל שורה במקום אחר. לפני כל שורה יש ספירה, והשיר מתחיל קצת לפני.</p>
     <div class="prog"><i id="progBar"></i></div><p class="muted" id="progTxt"></p>
   </section>
 
   <section class="card" id="listCard" hidden>
     <h2>השורות שלכם</h2>
-    <div id="asRow" hidden class="muted">מצלמים בשם: <select id="asSel"></select></div>
     <div class="items" id="items"></div>
-    <div id="doneBox" hidden class="card" style="background:#1d2b22;border-color:#2f5c3e"><b>✓ סיימתם! תודה רבה</b><p class="muted">כל הצילומים שלכם הגיעו לאולפן. אפשר לחזור לכאן ולצלם מחדש שורה כל עוד ההקלטות פתוחות.</p></div>
+    <div id="doneBox" hidden class="card" style="background:#1d2b22;border-color:#2f5c3e"><b>✓ סיימתם! תודה רבה</b><p class="muted">כל ההקלטות והצילומים שלכם הגיעו לאולפן. אפשר לחזור לכאן ולהקליט או לצלם מחדש כל עוד ההקלטות פתוחות.</p></div>
   </section>
 </div>
 
-<div id="cam" hidden>
+<!-- step 1: voice with headphones -->
+<div id="aud" class="stage" hidden>
+  <button class="btn ghost small close" id="aClose">✕ חזרה לרשימה</button>
+  <div class="ov top" id="aTop"></div>
+  <div class="ov count" id="aCount" hidden></div>
+  <div class="box">
+    <div id="aHead">
+      <b>🎧 מחברים אוזניות</b>
+      <span class="muted" style="font-size:15px">השיר יישמע רק באוזניות, והמיקרופון יקלוט רק אתכם. אוזניות עם חוט הכי מדויקות; עם בלוטות' זה עובד, ובאולפן נכוון את הסנכרון.</span>
+      <label><input type="checkbox" id="aPhones"> האוזניות מחוברות</label>
+    </div>
+    <div id="aLyr"><div class="cur wait" id="aCur"></div><div class="nxt" id="aNext"></div></div>
+    <div class="meter"><i id="aLv"></i></div>
+    <div class="row" id="aCtl" style="display:flex;gap:10px;justify-content:center"><button class="btn rec" id="aRec" disabled>● מקליטים</button></div>
+    <div id="aRv" hidden>
+      <b id="aRvT">איך יצא?</b>
+      <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><button class="btn" id="aPlay">▶ שומעים</button><button class="btn ok" id="aKeep">✓ שומרים</button><button class="btn ghost" id="aAgain">↺ מקליטים שוב</button></div>
+      <div class="prog" id="aUp" hidden><i id="aUpBar"></i></div><p class="muted" id="aUpTxt"></p>
+    </div>
+    <div class="msg" id="aMsg" style="position:static" hidden></div>
+  </div>
+  <div class="pbar" id="aBar" hidden><i id="aBarI"></i></div>
+</div>
+
+<!-- step 2: picture without headphones -->
+<div id="cam" class="stage" hidden>
   <video id="live" playsinline muted autoplay></video>
-  <div class="ov" id="cTop"></div>
-  <div class="ov" id="cCount" hidden></div>
-  <div class="ov" id="cLyr" hidden><div id="cCur"></div><div id="cNext"></div></div>
-  <div id="cDot" hidden></div>
-  <div id="cBar" hidden><i id="cBarI"></i></div>
-  <div class="ov" id="cMsg" hidden></div>
-  <button class="btn ghost small" id="cClose" style="background:#0008;color:#fff">✕ חזרה לרשימה</button>
-  <div id="cCtl"><button class="btn rec" id="cRec">● מצלמים</button></div>
-  <div id="rv" hidden>
+  <div class="ov top" id="cTop"></div>
+  <div class="ov count" id="cCount" hidden></div>
+  <div class="ov lyr" id="cLyr" hidden><div class="cur" id="cCur"></div><div class="nxt" id="cNext"></div></div>
+  <div class="dot" id="cDot" hidden></div>
+  <div class="pbar" id="cBar" hidden><i id="cBarI"></i></div>
+  <div class="ov msg" id="cMsg" hidden></div>
+  <button class="btn ghost small close" id="cClose">✕ חזרה לרשימה</button>
+  <div class="ctl" id="cCtl"><button class="btn rec" id="cRec">● מצלמים</button></div>
+  <div class="rv" id="rv" hidden>
     <video id="rvVid" playsinline controls></video>
     <div class="side">
       <b id="rvTitle" style="font-size:19px"></b>
@@ -118,8 +156,8 @@ select{font:inherit;background:#1a1422;color:var(--ink);border:1.5px solid var(-
 const API=new URLSearchParams(location.search).get("api")||"https://kolot-homeclip.kolot-studios.workers.dev/";
 const $=id=>document.getElementById(id);
 const H=new URLSearchParams(location.hash.slice(1)),ID=H.get("id")||"",TOK=H.get("t")||"";
-const PRE=3.2; // seconds of song before the first word (count-in)
-let P=null,AC=null,ctx=null,song=null,stream=null,grav=null,rec=null,cur=null,lastBlob=null,lastMeta=null,asWho="";
+let aReady=false,P=null,ctx=null,song=null,camStream=null,micStream=null,node=null,grav=null,rec=null,arec=null,cur=null,lastBlob=null,lastMeta=null,aLast=null,aPlaying=[];
+const voices={}; // decoded voice per slot key "item|as" (this session or fetched)
 function toast(t,ms){const e=$("toast");e.textContent=t;e.classList.add("show");clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove("show"),ms||2600)}
 const strip=s=>String(s||"").replace(/[\u0591-\u05C7]/g,"");
 const fmt=s=>Math.floor(s/60)+":"+String(Math.floor(s%60)).padStart(2,"0");
@@ -127,156 +165,198 @@ const fmt=s=>Math.floor(s/60)+":"+String(Math.floor(s%60)).padStart(2,"0");
 async function api(a,body){
   const r=await fetch(API+"?a="+a+"&id="+ID+"&t="+TOK,body?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{});
   const j=await r.json().catch(()=>({ok:false,error:"שגיאת תקשורת"}));if(!j.ok)throw new Error(j.error||"שגיאה");return j}
-
 async function load(){
   if(!ID||!TOK){fail("הקישור לא שלם. פתחו אותו כמו שקיבלתם, במלואו.");return}
   try{P=await api("p")}catch(e){fail(e.message);return}
   $("hTitle").textContent=P.title;
-  $("hello").textContent=P.person.all?"שלום! כאן מצלמים את כל השורות":"שלום "+P.person.name+"!";
-  $("introTxt").textContent=P.person.all?"כל שורה מופיעה עם השם של מי ששר אותה. אפשר לצלם את כולן לבד, מכמה מקומות.":"אלה השורות שלך בשיר. כל שורה מצלמים בנפרד, וכשמרוצים – שומרים. בסוף אנחנו מחברים את כולם לקליפ אחד.";
+  $("hello").textContent=P.person.all?"שלום! כאן מקליטים ומצלמים את כל השורות":"שלום "+P.person.name+"!";
+  $("introTxt").textContent=P.person.all?"כל שורה מופיעה עם השם של מי ששר אותה. אפשר לעשות את כולן לבד, מכמה מקומות.":"אלה השורות שלך בשיר. לכל שורה שני שלבים – קודם מקליטים את הקול, אחר כך מצלמים. בסוף אנחנו מחברים את כולם לקליפ אחד.";
   if(P.closed){fail("ההקלטות לפרויקט הזה כבר נסגרו. תודה!");return}
-  $("intro").hidden=false;$("listCard").hidden=false;
-  if(P.person.all){$("asRow").hidden=true}
-  render();
+  $("intro").hidden=false;$("listCard").hidden=false;render();
 }
 function fail(t){$("loadErr").textContent=t;$("loadErr").hidden=false;$("hTitle").textContent="קליפ מהבית"}
 const nameOf=k=>(P.people.find(p=>p.k===k)||{}).name||"";
-// the list: every (item, singer) pair this link films
-function slots(){
-  const out=[];
-  for(const it of P.items){
-    if(P.person.all){(it.who||[]).forEach(w=>out.push({it,as:w}));}
-    else out.push({it,as:P.person.k});
-  }
-  return out}
-const taken=s=>(P.takes[s.it.id+"|"+s.as]||[]).length>0;
+function slots(){const out=[];for(const it of P.items){if(P.person.all)(it.who||[]).forEach(w=>out.push({it,as:w}));else out.push({it,as:P.person.k})}return out}
+const key=s=>s.it.id+"|"+s.as;
+const hasV=s=>(P.takes[key(s)]||[]).length>0;
+const hasA=s=>s.it.kind==="dance"||(P.takes[key(s)+"|a"]||[]).length>0;
+const chosenA=s=>{const l=P.takes[key(s)+"|a"]||[];return l.find(x=>x.sel)||l[l.length-1]||null};
 function render(){
-  const box=$("items");box.innerHTML="";
-  const sl=slots();let need=0,done=0;
+  const box=$("items");box.innerHTML="";const sl=slots();let need=0,done=0;
   sl.forEach((s,i)=>{
-    const ok=taken(s);if(!s.it.optional){need++;if(ok)done++}
+    const a=hasA(s),v=hasV(s),ok=a&&v;
+    if(!s.it.optional){need+=s.it.kind==="dance"?1:2;done+=(s.it.kind==="dance"?0:(a?1:0))+(v?1:0)}
     const d=document.createElement("div");d.className="it"+(ok?" done":"");
-    const n=(P.takes[s.it.id+"|"+s.as]||[]).length;
-    d.innerHTML='<div class="no">'+(ok?"✓":(i+1))+'</div><div><div class="tx"></div><div class="sub"></div></div><button class="btn small'+(ok?' ghost':'')+'">'+(ok?"צילום חוזר":"🎥 לצלם")+'</button>';
+    d.innerHTML='<div class="no">'+(ok?"✓":(i+1))+'</div><div><div class="tx"></div><div class="sub"></div></div><div class="acts"></div>';
     d.querySelector(".tx").textContent=s.it.kind==="dance"?"🎶 "+s.it.text:strip(s.it.text);
-    const sub=d.querySelector(".sub");
-    sub.textContent=(s.it.kind==="dance"?"קטע מוזיקלי · "+Math.round(s.it.rec1-s.it.rec0)+" שניות":"שורה")+(s.it.optional?" · לא חובה":"")+(n?" · צולם "+n+(n>1?" פעמים":" פעם"):"");
+    const sub=d.querySelector(".sub");sub.textContent=s.it.kind==="dance"?"קטע מוזיקלי · "+Math.round(s.it.rec1-s.it.rec0)+" שניות · צילום בלבד"+(s.it.optional?" · לא חובה":""):"שורה";
     if(P.person.all){const w=document.createElement("div");w.className="who";w.textContent="בשם: "+nameOf(s.as);sub.before(w)}
-    d.onclick=()=>openCam(s);box.appendChild(d);
+    const acts=d.querySelector(".acts");
+    if(s.it.kind!=="dance"){const b=document.createElement("button");b.className="btn small"+(a?" did":"");b.textContent=a?"🎙 הוקלט ✓ (הקלטה חוזרת)":"🎙 שלב 1 – הקלטה";b.onclick=()=>openAud(s);acts.appendChild(b)}
+    const c=document.createElement("button");c.className="btn small"+(v?" did":(a?"":" ghost"));c.textContent=v?"🎥 צולם ✓ (צילום חוזר)":(s.it.kind==="dance"?"🎥 לצלם":"🎥 שלב 2 – צילום");
+    c.onclick=()=>{if(!a){toast("קודם מקליטים את הקול (שלב 1)");return}openCam(s)};acts.appendChild(c);
+    box.appendChild(d);
   });
-  $("progBar").style.width=(need?100*done/need:0)+"%";
-  $("progTxt").textContent=done+" מתוך "+need+" שורות צולמו";
+  $("progBar").style.width=(need?100*done/need:0)+"%";$("progTxt").textContent=done+" מתוך "+need+" שלבים הושלמו";
   $("doneBox").hidden=!(need&&done===need);
 }
 
-/* ---------- orientation: screen landscape AND (when known) the phone held on its side ---------- */
+/* ---------- shared audio ---------- */
+async function audio(){
+  if(!ctx)ctx=new (window.AudioContext||window.webkitAudioContext)({latencyHint:"interactive"});
+  try{if(navigator.audioSession)navigator.audioSession.type="play-and-record"}catch(e){}
+  await ctx.resume();
+  if(!song){const ab=await (await fetch(API+"?a=f&k="+encodeURIComponent(P.song))).arrayBuffer();song=await decode(ab)}
+}
+function decode(ab){return new Promise((ok,no)=>{const p=ctx.decodeAudioData(ab,ok,no);if(p&&p.catch)p.catch(no)})}
+const lyricLines=it=>P.lines.filter(l=>l.t1>it.rec0+0.5&&l.t0<it.rec1-0.3);
+// karaoke text for the current moment: words light up on the singer's own line
+function lyrics(st,pos,curEl,nxtEl){
+  const it=st.it;let li=-1;st.lines.forEach((l,i)=>{if(pos>=l.t0-0.8)li=i});if(li<0)li=0;const l=st.lines[li];if(!l)return;
+  if(li!==st.li){st.li=li;curEl.innerHTML="";(l.words||[{t:l.t0,w:strip(l.text)}]).forEach(w=>{const sp=document.createElement("span");sp.textContent=w.w+" ";sp.dataset.t=w.t;curEl.appendChild(sp)});const nx=st.lines[li+1];nxtEl.textContent=nx?strip(nx.text):""}
+  const mine=l.id===it.line;curEl.className="cur"+((pos<l.t0-0.05||!mine)?" wait":"");
+  [...curEl.children].forEach(sp=>sp.classList.toggle("on",mine&&pos>=+sp.dataset.t));
+  if(pos>l.t1+0.2&&!st.lines[li+1])nxtEl.textContent="עוד רגע…";
+}
+function countIn(el,it,lines,pos){const first=it.kind==="dance"?it.t0:(lines[0]?Math.max(lines[0].t0,it.t0):it.t0),left=first-pos;if(left>0&&left<=3.05){el.hidden=false;el.textContent=Math.ceil(left)}else el.hidden=true;return left}
+
+/* ---------- step 1: the voice, with headphones ---------- */
+const WL="class R extends AudioWorkletProcessor{constructor(){super();this.t0=1e9;this.on=false;this.b=new Float32Array(4096);this.n=0;this.pk=0;this.c=0;"+
+ "this.port.onmessage=e=>{const d=e.data;if(d.start!=null){this.t0=d.start;this.on=true;this.n=0}if(d.stop){if(this.n)this.port.postMessage({pcm:this.b.slice(0,this.n)});this.n=0;this.on=false;this.port.postMessage({done:true})}}}"+
+ "process(ins){const ch=ins[0]&&ins[0][0];if(!ch)return true;for(let k=0;k<ch.length;k++){const v=Math.abs(ch[k]);if(v>this.pk)this.pk=v}if(++this.c>=12){this.port.postMessage({lv:this.pk});this.pk=0;this.c=0}"+
+ "if(this.on){let s=0;if(currentTime+ch.length/sampleRate<=this.t0)return true;if(currentTime<this.t0)s=Math.min(ch.length,Math.round((this.t0-currentTime)*sampleRate));"+
+ "for(let k=s;k<ch.length;k++){this.b[this.n++]=ch[k];if(this.n===4096){this.port.postMessage({pcm:this.b});this.b=new Float32Array(4096);this.n=0}}}return true}}registerProcessor('hc-rec',R);";
+async function mic(){
+  if(micStream&&micStream.active&&node)return;
+  micStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:1}});
+  await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([WL],{type:"application/javascript"})));
+  const src=ctx.createMediaStreamSource(micStream);node=new AudioWorkletNode(ctx,"hc-rec",{numberOfInputs:1,numberOfOutputs:1,channelCount:1,channelCountMode:"explicit"});
+  const sink=ctx.createGain();sink.gain.value=0;src.connect(node);node.connect(sink);sink.connect(ctx.destination);
+  node.port.onmessage=e=>{const d=e.data;if(d.pcm&&arec)arec.chunks.push(d.pcm);if(d.lv!=null)$("aLv").style.width=Math.min(100,Math.round(Math.sqrt(d.lv)*110))+"%";if(d.done&&node.done){const f=node.done;node.done=null;f()}};
+}
+function latency(){let l=(ctx.outputLatency||0)+(ctx.baseLatency||0);try{const s=micStream.getAudioTracks()[0].getSettings();l+=s.latency||0}catch(e){}return Math.min(0.6,Math.max(0.005,l))}
+async function openAud(s){
+  cur=s;stopA();$("aud").hidden=false;$("aRv").hidden=true;$("aCtl").style.display="flex";$("aHead").hidden=false;$("aMsg").hidden=true;$("aClose").hidden=false;
+  $("aTop").textContent=(P.person.all?nameOf(s.as)+" · ":"")+"שלב 1 – הקלטת הקול";
+  const st={it:s.it,lines:lyricLines(s.it),li:-1};lyrics(st,s.it.rec0,$("aCur"),$("aNext"));
+  aReady=false;$("aRec").disabled=true;$("aMsg").textContent="מכין את המיקרופון…";$("aMsg").hidden=false;
+  try{await audio();await mic();aReady=true;$("aMsg").hidden=true;$("aRec").disabled=!$("aPhones").checked}catch(e){$("aMsg").textContent="לא הצלחתי להפעיל את המיקרופון ("+(e.message||e)+"). צריך לאשר גישה למיקרופון.";$("aMsg").hidden=false}
+}
+$("aPhones").onchange=()=>{$("aRec").disabled=!($("aPhones").checked&&aReady)};
+$("aClose").onclick=()=>{abortA();stopA();$("aud").hidden=true;render()};
+$("aRec").onclick=()=>{
+  if(!node||!aReady)return;const it=cur.it;stopA();$("aHead").hidden=true;$("aCtl").style.display="none";$("aRv").hidden=true;$("aClose").hidden=true;$("aBar").hidden=false;
+  const T0=ctx.currentTime+0.35,s=ctx.createBufferSource();s.buffer=song;s.connect(ctx.destination);s.start(T0,it.rec0,it.rec1-it.rec0);
+  arec={it,T0,src:s,chunks:[],lines:lyricLines(it),li:-1,dead:false};node.port.postMessage({start:T0});
+  const tick=()=>{if(!arec||arec.dead)return;const pos=it.rec0+(ctx.currentTime-arec.T0);$("aBarI").style.width=Math.max(0,Math.min(100,100*(pos-it.rec0)/(it.rec1-it.rec0)))+"%";countIn($("aCount"),it,arec.lines,pos);lyrics(arec,pos,$("aCur"),$("aNext"));requestAnimationFrame(tick)};tick();
+  arec.timer=setTimeout(()=>{const me=arec;if(!me||me.dead)return;node.done=()=>finishA(me);node.port.postMessage({stop:true})},(T0-ctx.currentTime+it.rec1-it.rec0+0.3)*1000);
+};
+function abortA(){const me=arec;if(!me)return;me.dead=true;clearTimeout(me.timer);try{me.src.stop()}catch(e){}node.done=null;node.port.postMessage({stop:true});arec=null;$("aCount").hidden=true;$("aBar").hidden=true}
+function finishA(me){
+  arec=null;$("aCount").hidden=true;$("aBar").hidden=true;$("aClose").hidden=false;
+  const n=me.chunks.reduce((a,c)=>a+c.length,0),pcm=new Float32Array(n);let o=0;me.chunks.forEach(c=>{pcm.set(c,o);o+=c.length});
+  let pk=0;for(let i=0;i<n;i++){const v=Math.abs(pcm[i]);if(v>pk)pk=v}
+  const lat=latency();aLast={pcm,sr:ctx.sampleRate,est:me.it.rec0-lat,lat,item:me.it.id,as:cur.as,it:me.it};
+  $("aRv").hidden=false;$("aUp").hidden=true;$("aUpTxt").textContent="";$("aKeep").disabled=false;$("aAgain").disabled=false;
+  $("aRvT").innerHTML=pk<0.02?'<span class="err">כמעט לא שמענו אתכם.</span> בודקים שהמיקרופון לא מכוסה ומקליטים שוב.':pk>0.99?'<span class="err">הקול חזק מדי ומתעוות.</span> מרחיקים מעט את הטלפון מהפה.':"איך יצא? שומעים, ושומרים אם אהבתם.";
+  playA();
+}
+function stopA(){aPlaying.forEach(x=>{try{x.stop()}catch(e){}});aPlaying=[]}
+// hear it back: the song with your voice placed where you sang it
+function playA(){
+  stopA();if(!aLast)return;const L=aLast,it=L.it,b=ctx.createBuffer(1,L.pcm.length,L.sr);b.getChannelData(0).set(L.pcm);
+  const T=ctx.currentTime+0.1,s=ctx.createBufferSource(),v=ctx.createBufferSource(),gs=ctx.createGain(),gv=ctx.createGain();
+  s.buffer=song;v.buffer=b;gs.gain.value=0.55;gv.gain.value=1.4;s.connect(gs);gs.connect(ctx.destination);v.connect(gv);gv.connect(ctx.destination);
+  s.start(T,it.rec0,it.rec1-it.rec0);const d=L.est-it.rec0;if(d>=0)v.start(T+d);else v.start(T,-d);aPlaying=[s,v];
+}
+$("aPlay").onclick=playA;
+$("aAgain").onclick=()=>{stopA();$("aRv").hidden=true;$("aCtl").style.display="flex";$("aHead").hidden=false};
+function wav(pcm,sr){const n=pcm.length,b=new ArrayBuffer(44+n*2),v=new DataView(b);const w=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};
+  w(0,"RIFF");v.setUint32(4,36+n*2,true);w(8,"WAVE");w(12,"fmt ");v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,"data");v.setUint32(40,n*2,true);
+  for(let i=0;i<n;i++){const s=Math.max(-1,Math.min(1,pcm[i]));v.setInt16(44+i*2,s<0?s*0x8000:s*0x7FFF,true)}return new Blob([b],{type:"audio/wav"})}
+$("aKeep").onclick=()=>{
+  const L=aLast;if(!L)return;stopA();const blob=wav(L.pcm,L.sr);
+  const url=API+"?a=up&kind=a&id="+ID+"&t="+TOK+"&item="+encodeURIComponent(L.item)+"&as="+encodeURIComponent(L.as)+"&ext=wav&est="+L.est.toFixed(4)+"&lat="+L.lat.toFixed(4);
+  $("aKeep").disabled=true;$("aAgain").disabled=true;$("aUp").hidden=false;$("aUpTxt").textContent="שולח לאולפן…";
+  send(url,blob,"audio/wav",p=>$("aUpBar").style.width=p+"%",j=>{
+    const k=L.item+"|"+L.as;(P.takes[k+"|a"]=P.takes[k+"|a"]||[]).forEach(x=>delete x.sel);P.takes[k+"|a"].push({n:j.n,key:j.key,est:L.est,sel:true});
+    const b=ctx.createBuffer(1,L.pcm.length,L.sr);b.getChannelData(0).set(L.pcm);voices[k]={buf:b,est:L.est,key:j.key};
+    toast("✓ הקול נשמר! עכשיו מצלמים את השורה");$("aud").hidden=true;openCam(cur)},
+    e=>{$("aUpTxt").innerHTML='<span class="err">'+e+'</span>';$("aKeep").disabled=false;$("aAgain").disabled=false});
+};
+function send(url,blob,type,prog,ok,bad){const x=new XMLHttpRequest();x.open("PUT",url);x.setRequestHeader("Content-Type",type);
+  x.upload.onprogress=e=>{if(e.lengthComputable)prog(100*e.loaded/e.total)};
+  x.onload=()=>{let j={};try{j=JSON.parse(x.responseText)}catch(e){}j.ok?ok(j):bad(j.error||"השליחה נכשלה")};x.onerror=()=>bad("אין חיבור לאינטרנט. מנסים שוב בעוד רגע.");x.send(blob)}
+
+/* ---------- step 2: the picture, sideways, without headphones ---------- */
 addEventListener("devicemotion",e=>{const g=e.accelerationIncludingGravity;if(g&&g.x!=null)grav={x:g.x,y:g.y}});
-function landscape(){
-  if(innerWidth<innerHeight)return false;
-  if(grav&&Math.max(Math.abs(grav.x),Math.abs(grav.y))>4){const a=(screen.orientation&&screen.orientation.angle)||0;if(a===0||a===180)return true;return Math.abs(grav.x)>Math.abs(grav.y)}
-  return true}
+function landscape(){if(innerWidth<innerHeight)return false;if(grav&&Math.max(Math.abs(grav.x),Math.abs(grav.y))>4){const a=(screen.orientation&&screen.orientation.angle)||0;if(a===0||a===180)return true;return Math.abs(grav.x)>Math.abs(grav.y)}return true}
 function gate(){const on=!$("cam").hidden&&$("rv").hidden;const bad=on&&!landscape();$("rotate").hidden=!bad;if(bad&&rec)abort();return!bad}
 addEventListener("resize",gate);addEventListener("orientationchange",()=>setTimeout(gate,300));setInterval(gate,250);
 function goFull(){try{const d=document.documentElement,r=d.requestFullscreen||d.webkitRequestFullscreen;if(r&&!document.fullscreenElement){const p=r.call(d);if(p&&p.catch)p.catch(()=>{})}}catch(e){}}
 function wake(){try{navigator.wakeLock&&navigator.wakeLock.request("screen").catch(()=>{})}catch(e){}}
-
-async function ensureMedia(){
-  if(!ctx){AC=window.AudioContext||window.webkitAudioContext;ctx=new AC({latencyHint:"interactive"})}
-  try{if(navigator.audioSession)navigator.audioSession.type="play-and-record"}catch(e){}
-  await ctx.resume();
-  try{if(window.DeviceMotionEvent&&DeviceMotionEvent.requestPermission)DeviceMotionEvent.requestPermission().catch(()=>{})}catch(e){}
-  if(!stream||!stream.active){
-    // echo cancellation off on purpose: the song from the speaker must reach the microphone, that is how the studio syncs the take
-    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30}},audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
-    $("live").srcObject=stream;
-  }
-  if(!song){$("cMsg").textContent="טוען את השיר…";$("cMsg").hidden=false;
-    const ab=await (await fetch(API+"?a=f&k="+encodeURIComponent(P.song))).arrayBuffer();
-    song=await new Promise((ok,no)=>{const p=ctx.decodeAudioData(ab,ok,no);if(p&&p.catch)p.catch(no)});$("cMsg").hidden=true}
-}
+async function voiceFor(s){
+  if(s.it.kind==="dance")return null;const k=key(s);if(voices[k])return voices[k];
+  const c=chosenA(s);if(!c)return null;const ab=await (await fetch(API+"?a=f&k="+encodeURIComponent(c.key))).arrayBuffer();
+  voices[k]={buf:await decode(ab),est:c.est,key:c.key};return voices[k]}
 async function openCam(s){
-  cur=s;$("cam").hidden=false;$("rv").hidden=true;$("cCtl").hidden=false;$("cClose").hidden=false;
-  $("cTop").textContent=(P.person.all?nameOf(s.as)+" · ":"")+(s.it.kind==="dance"?"קטע מוזיקלי – רוקדים, מנופפים, עושים שמח":"לוחצים \"מצלמים\" – הספירה והשיר מתחילים לבד");
+  cur=s;$("cam").hidden=false;$("rv").hidden=true;$("cCtl").hidden=false;$("cClose").hidden=false;$("cMsg").hidden=true;
+  $("cTop").textContent=(P.person.all?nameOf(s.as)+" · ":"")+(s.it.kind==="dance"?"קטע מוזיקלי – רוקדים, מנופפים, עושים שמח":"שלב 2 – מורידים אוזניות. השיר והקול שלכם יתנגנו מהרמקול – שרים איתם");
   $("cRec").disabled=true;goFull();wake();gate();
-  try{await ensureMedia();$("cRec").disabled=false}catch(e){$("cMsg").textContent="לא הצלחתי להפעיל מצלמה ומיקרופון ("+(e.message||e)+"). צריך לאשר גישה, ולפתוח את הקישור ב-Safari או ב-Chrome.";$("cMsg").hidden=false}
+  try{
+    await audio();try{if(window.DeviceMotionEvent&&DeviceMotionEvent.requestPermission)DeviceMotionEvent.requestPermission().catch(()=>{})}catch(e){}
+    // echo cancellation off on purpose: the sound from the speaker must reach the microphone, that is how the studio syncs the picture
+    if(!camStream||!camStream.active){camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30}},audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});$("live").srcObject=camStream}
+    cur.voice=await voiceFor(s);$("cRec").disabled=false;
+  }catch(e){$("cMsg").textContent="לא הצלחתי להפעיל מצלמה ומיקרופון ("+(e.message||e)+"). צריך לאשר גישה, ולפתוח את הקישור ב-Safari או ב-Chrome.";$("cMsg").hidden=false}
 }
 $("cClose").onclick=()=>{if(rec)abort(true);closeCam()};
 function closeCam(){$("cam").hidden=true;$("rotate").hidden=true;$("rvVid").pause();try{document.exitFullscreen&&document.fullscreenElement&&document.exitFullscreen()}catch(e){}render()}
-
 function pickMime(){const t=["video/mp4;codecs=avc1,mp4a.40.2","video/mp4;codecs=avc1","video/mp4","video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm"];if(!window.MediaRecorder)return null;return t.find(x=>MediaRecorder.isTypeSupported(x))||""}
-
-// lyrics shown during the take: lines that overlap the recorded range
-function lyricLines(it){return P.lines.filter(l=>l.t1>it.rec0+0.5&&l.t0<it.rec1-0.3)}
 $("cRec").onclick=async()=>{
   if(!gate())return;const it=cur.it,mime=pickMime();
   if(mime===null){toast("הדפדפן הזה לא מצלם וידאו. פותחים ב-Chrome או ב-Safari.");return}
   goFull();wake();$("rotWarn").hidden=true;
-  const parts=[],mr=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:3500000}:{videoBitsPerSecond:3500000});
+  const parts=[],mr=new MediaRecorder(camStream,mime?{mimeType:mime,videoBitsPerSecond:3500000}:{videoBitsPerSecond:3500000});
   mr.ondataavailable=e=>{if(e.data&&e.data.size)parts.push(e.data)};
-  rec={mr,parts,it,dead:false,src:null,t0:0,mt:0};
+  rec={mr,parts,it,dead:false,srcs:[],lines:lyricLines(it),li:-1};
   $("cCtl").hidden=true;$("cClose").hidden=true;$("cTop").hidden=true;$("cDot").hidden=false;$("cBar").hidden=false;
   const started=new Promise(ok=>{mr.onstart=()=>ok(ctx.currentTime)});mr.start(1000);
-  const mt=await Promise.race([started,new Promise(ok=>setTimeout(()=>ok(ctx.currentTime),700))]);
-  if(rec.dead)return;
-  const T0=ctx.currentTime+0.25,s=ctx.createBufferSource();s.buffer=song;s.connect(ctx.destination);s.start(T0,it.rec0,it.rec1-it.rec0);
-  rec.src=s;rec.T0=T0;rec.est=it.rec0-(T0-mt)+(ctx.outputLatency||ctx.baseLatency||0); // song position at video time 0 (rough; the studio refines it from the sound)
-  rec.lines=lyricLines(it);rec.li=-1;tick();
+  const mt=await Promise.race([started,new Promise(ok=>setTimeout(()=>ok(ctx.currentTime),700))]);if(rec.dead)return;
+  const T0=ctx.currentTime+0.25,s=ctx.createBufferSource(),gs=ctx.createGain();s.buffer=song;gs.gain.value=0.8;s.connect(gs);gs.connect(ctx.destination);s.start(T0,it.rec0,it.rec1-it.rec0);rec.srcs.push(s);
+  const V=cur.voice;if(V){const v=ctx.createBufferSource(),gv=ctx.createGain();v.buffer=V.buf;gv.gain.value=1.3;v.connect(gv);gv.connect(ctx.destination);const d=V.est-it.rec0;if(d>=0)v.start(T0+d);else v.start(T0,-d);rec.srcs.push(v)}
+  rec.T0=T0;rec.est=it.rec0-(T0-mt)+(ctx.outputLatency||ctx.baseLatency||0); // rough song position at video time 0; the studio refines it from the sound
+  const tick=()=>{if(!rec||rec.dead)return;const pos=it.rec0+(ctx.currentTime-rec.T0);$("cBarI").style.width=Math.max(0,Math.min(100,100*(pos-it.rec0)/(it.rec1-it.rec0)))+"%";
+    const left=countIn($("cCount"),it,rec.lines,pos);$("cLyr").hidden=false;
+    if(it.kind==="dance"){$("cCur").className="cur";$("cCur").textContent=left>0?"מתכוננים…":"🎶 רוקדים ונהנים!";$("cNext").textContent=fmt(Math.max(0,it.rec1-pos))+" לסיום"}else lyrics(rec,pos,$("cCur"),$("cNext"));
+    requestAnimationFrame(tick)};tick();
   rec.timer=setTimeout(()=>{const me=rec;if(!me||me.dead)return;me.mr.onstop=()=>finish(me,mime);me.mr.stop()},(T0-ctx.currentTime+it.rec1-it.rec0+0.35)*1000);
 };
-function tick(){
-  if(!rec||rec.dead)return;const it=rec.it,pos=it.rec0+(ctx.currentTime-rec.T0);
-  $("cBarI").style.width=Math.max(0,Math.min(100,100*(pos-it.rec0)/(it.rec1-it.rec0)))+"%";
-  // count-in to the first sung moment of this take
-  const first=it.kind==="dance"?it.t0:(rec.lines[0]?Math.max(rec.lines[0].t0,it.t0):it.t0),left=first-pos;
-  const c=$("cCount");if(left>0&&left<=3.05){c.hidden=false;c.textContent=Math.ceil(left)}else c.hidden=true;
-  $("cLyr").hidden=false;
-  if(it.kind==="dance"){$("cCur").className="";$("cCur").textContent=left>0?"מתכוננים…":"🎶 רוקדים ונהנים!";$("cNext").textContent=fmt(Math.max(0,it.rec1-pos))+" לסיום"}
-  else{
-    let li=-1;rec.lines.forEach((l,i)=>{if(pos>=l.t0-0.8)li=i});
-    if(li<0)li=0;
-    const l=rec.lines[li];
-    if(li!==rec.li){rec.li=li;const cc=$("cCur");cc.innerHTML="";(l.words||[{t:l.t0,w:strip(l.text)}]).forEach(w=>{const sp=document.createElement("span");sp.textContent=w.w+" ";sp.dataset.t=w.t;cc.appendChild(sp)});
-      const nx=rec.lines[li+1];$("cNext").textContent=nx?strip(nx.text):""}
-    const mineLine=l.id===it.line;
-    $("cCur").className=(pos<l.t0-0.05||!mineLine)?"wait":"";
-    [...$("cCur").children].forEach(sp=>sp.classList.toggle("on",mineLine&&pos>=+sp.dataset.t));
-    if(pos>l.t1+0.2&&!rec.lines[li+1])$("cNext").textContent="ממשיכים להסתכל למצלמה עוד רגע…";
-  }
-  requestAnimationFrame(tick)}
 function resetCamUI(){$("cDot").hidden=true;$("cBar").hidden=true;$("cLyr").hidden=true;$("cCount").hidden=true;$("cTop").hidden=false;$("cCtl").hidden=false;$("cClose").hidden=false}
-function abort(silent){
-  const me=rec;if(!me)return;me.dead=true;clearTimeout(me.timer);try{me.src&&me.src.stop()}catch(e){}
-  me.mr.onstop=null;try{me.mr.stop()}catch(e){}rec=null;resetCamUI();
-  if(!silent){$("rotWarn").textContent="הצילום נעצר כי הטלפון סובב לאורך";$("rotWarn").hidden=false;toast("הצילום נעצר – מסובבים לרוחב ומצלמים שוב",3500)}
-}
+function abort(silent){const me=rec;if(!me)return;me.dead=true;clearTimeout(me.timer);me.srcs.forEach(x=>{try{x.stop()}catch(e){}});me.mr.onstop=null;try{me.mr.stop()}catch(e){}rec=null;resetCamUI();
+  if(!silent){$("rotWarn").textContent="הצילום נעצר כי הטלפון סובב לאורך";$("rotWarn").hidden=false;toast("הצילום נעצר – מסובבים לרוחב ומצלמים שוב",3500)}}
 function finish(me,mime){
-  rec=null;resetCamUI();
-  lastBlob=new Blob(me.parts,{type:me.mr.mimeType||mime||"video/mp4"});
-  lastMeta={est:me.est,item:me.it.id,as:cur.as};
-  const v=$("rvVid");v.src=URL.createObjectURL(lastBlob);
-  $("rvTitle").textContent=me.it.kind==="dance"?"הקטע המוזיקלי":strip(me.it.text);
+  rec=null;resetCamUI();lastBlob=new Blob(me.parts,{type:me.mr.mimeType||mime||"video/mp4"});lastMeta={est:me.est,item:me.it.id,as:cur.as};
+  const v=$("rvVid");v.src=URL.createObjectURL(lastBlob);$("rvTitle").textContent=me.it.kind==="dance"?"הקטע המוזיקלי":strip(me.it.text);
   $("rv").hidden=false;$("rotate").hidden=true;$("upProg").hidden=true;$("upTxt").textContent="";$("rvKeep").disabled=false;$("rvAgain").disabled=false;
   v.onloadedmetadata=()=>{lastMeta.w=v.videoWidth;lastMeta.h=v.videoHeight;if(v.videoWidth&&v.videoWidth<v.videoHeight){$("rvHint").innerHTML='<span class="err">הסרטון יצא לאורך.</span> מצלמים שוב כשהטלפון לרוחב.';$("rvKeep").disabled=true}else $("rvHint").textContent="צופים ומקשיבים. אהבתם? שומרים. לא? מצלמים שוב."};
   v.play().catch(()=>{});
 }
 $("rvAgain").onclick=()=>{$("rvVid").pause();$("rv").hidden=true;gate()};
 $("rvKeep").onclick=()=>{
-  const b=lastBlob,m=lastMeta;if(!b)return;$("rvVid").pause();
-  const ext=/mp4/.test(b.type)?"mp4":/webm/.test(b.type)?"webm":"mp4";
+  const b=lastBlob,m=lastMeta;if(!b)return;$("rvVid").pause();const ext=/webm/.test(b.type)?"webm":"mp4";
   const url=API+"?a=up&id="+ID+"&t="+TOK+"&item="+encodeURIComponent(m.item)+"&as="+encodeURIComponent(m.as)+"&ext="+ext+"&est="+(m.est||0).toFixed(3)+"&w="+(m.w||0)+"&h="+(m.h||0);
   $("rvKeep").disabled=true;$("rvAgain").disabled=true;$("upProg").hidden=false;$("upTxt").textContent="שולח לאולפן…";
-  const x=new XMLHttpRequest();x.open("PUT",url);x.setRequestHeader("Content-Type",b.type||"video/mp4");
-  x.upload.onprogress=e=>{if(e.lengthComputable)$("upBar").style.width=(100*e.loaded/e.total)+"%"};
-  x.onload=()=>{let j={};try{j=JSON.parse(x.responseText)}catch(e){}
-    if(j.ok){const k=m.item+"|"+m.as;(P.takes[k]=P.takes[k]||[]).push({n:j.n,key:j.key,sel:true});toast("✓ נשמר! עוברים לשורה הבאה");next()}
-    else{$("upTxt").innerHTML='<span class="err">'+(j.error||"השליחה נכשלה")+'</span>';$("rvKeep").disabled=false;$("rvAgain").disabled=false}};
-  x.onerror=()=>{$("upTxt").innerHTML='<span class="err">אין חיבור לאינטרנט. מנסים שוב בעוד רגע.</span>';$("rvKeep").disabled=false;$("rvAgain").disabled=false};
-  x.send(b);
+  send(url,b,b.type||"video/mp4",p=>$("upBar").style.width=p+"%",j=>{const k=m.item+"|"+m.as;(P.takes[k]=P.takes[k]||[]).push({n:j.n,key:j.key,sel:true});toast("✓ נשמר! עוברים לשורה הבאה");next()},
+    e=>{$("upTxt").innerHTML='<span class="err">'+e+'</span>';$("rvKeep").disabled=false;$("rvAgain").disabled=false});
 };
+// after a kept picture: the next line that still needs its voice or its picture
 function next(){
   const sl=slots(),i=sl.findIndex(s=>s.it===cur.it&&s.as===cur.as);
-  const nx=sl.slice(i+1).concat(sl.slice(0,i)).find(s=>!taken(s)&&!s.it.optional);
-  if(nx){lastBlob=null;$("rv").hidden=true;openCam(nx)}else closeCam();
+  const nx=sl.slice(i+1).concat(sl.slice(0,i)).find(s=>!s.it.optional&&(!hasA(s)||!hasV(s)));
+  lastBlob=null;$("rv").hidden=true;
+  if(!nx){closeCam();return}
+  if(!hasA(nx)){closeCam();toast("השורה הבאה: מחברים אוזניות ומקליטים",3500);openAud(nx)}else openCam(nx);
 }
 load();
 </script>

@@ -17,3 +17,4 @@ another session and has not been approved for deployment here; `main` therefore 
 | Deployed (UTC) | Source | Notes |
 |---|---|---|
 | 2026-12-24 11:10 | `cloudflare/homeclip-worker.js` (minified with esbuild) | New worker, binding `BUCKET` → R2 bucket `kolot-homeclip`. Studio key set once with `?a=setup` (hash in `hc/config.json`). |
+| 2026-12-24 15:30 | `cloudflare/homeclip-worker.js` | Voice takes (`kind=a`, WAV, slot `item|singer|a`), optional `playback` file per project (`?a=song&role=playback`). |

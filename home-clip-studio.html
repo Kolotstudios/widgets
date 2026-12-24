@@ -60,7 +60,7 @@ th{color:var(--muted);font-weight:500;font-size:12px}
         <div class="row">
           <button class="btn" id="bPlay">▶ צפייה בעריכה</button><button class="btn ghost" id="bStop">■ עצירה</button>
           <span id="clock" class="muted" style="direction:ltr;font-variant-numeric:tabular-nums">0:00</span><span class="sp"></span>
-          <label class="row muted"><input type="checkbox" id="subs"> כתוביות</label>
+          <label class="row muted">שיר <input type="range" id="sg" min="0" max="1.5" step="0.05" style="width:80px"></label><label class="row muted">קולות <input type="range" id="vg" min="0" max="2.5" step="0.05" style="width:80px"></label><label class="row muted"><input type="checkbox" id="subs"> כתוביות</label>
           <label class="row muted"><input type="checkbox" id="names" checked> שמות</label>
         </div>
         <div class="row">
@@ -78,7 +78,7 @@ th{color:var(--muted);font-weight:500;font-size:12px}
     </div>
     <section class="card">
       <div class="row"><h2>הצילומים</h2><span class="muted" id="cnt"></span></div>
-      <table><thead><tr><th>#</th><th>שורה</th><th>מי</th><th>צילומים</th><th>סנכרון</th><th></th></tr></thead><tbody id="rows"></tbody></table>
+      <table><thead><tr><th>#</th><th>שורה</th><th>מי</th><th>🎙 קול</th><th>סנכרון קול</th><th>🎥 צילום</th><th>סנכרון תמונה</th><th></th></tr></thead><tbody id="rows"></tbody></table>
     </section>
   </div>
 </div>
@@ -94,7 +94,7 @@ function toast(t,ms){const e=$("toast");e.textContent=t;e.classList.add("show");
 const hp=new URLSearchParams(location.hash.slice(1));
 let KEY=hp.get("key")||localStorage.getItem("hcKey")||"",PID=hp.get("id")||"";
 let P=null,T={},S={pick:{},off:{},subs:false,names:true},ctx=null,song=null,songMono=null;
-const vids={},blobs={},durs={};
+const vids={},blobs={},durs={},vbuf={};
 
 async function api(a,q,body,method){
   const r=await fetch(API+"?a="+a+(q||"")+"&key="+encodeURIComponent(KEY),body!==undefined?{method:method||"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{});
@@ -108,7 +108,7 @@ async function start(){
 $("keyGo").onclick=()=>{KEY=$("keyIn").value.trim();$("keyCard").hidden=true;start()};
 async function loadProject(){
   const j=await api("all","&id="+PID);P=j.project;T=j.takes;S=Object.assign({pick:{},off:{},subs:false,names:true},P.studio||{});
-  $("title").textContent=P.title;$("proj").hidden=false;$("subs").checked=!!S.subs;$("names").checked=S.names!==false;$("closed").checked=!!P.closed;
+  $("title").textContent=P.title;$("proj").hidden=false;$("subs").checked=!!S.subs;$("sg").value=gains().s;$("vg").value=gains().v;$("names").checked=S.names!==false;$("closed").checked=!!P.closed;
   links();table();
   if(!song){$("status").textContent="טוען את השיר…";
     if(!ctx)ctx=new (window.AudioContext||window.webkitAudioContext)();
@@ -117,6 +117,7 @@ async function loadProject(){
   drawTl();drawFrame(0);
 }
 const save=(()=>{let t;return()=>{clearTimeout(t);t=setTimeout(()=>api("set","&id="+PID,{studio:S}).catch(e=>toast("לא נשמר: "+e.message)),600)}})();
+$("sg").oninput=()=>{S.sg=+$("sg").value;save()};$("vg").oninput=()=>{S.vg=+$("vg").value;save()};
 $("subs").onchange=()=>{S.subs=$("subs").checked;save();drawFrame(playT())};
 $("names").onchange=()=>{S.names=$("names").checked;save();drawFrame(playT())};
 $("closed").onchange=()=>api("set","&id="+PID,{closed:$("closed").checked}).then(()=>toast($("closed").checked?"ההקלטות נסגרו":"ההקלטות פתוחות"));
@@ -136,24 +137,29 @@ const nameOf=k=>(P.people.find(p=>p.k===k)||{}).name||"";
 function slotTakes(slot){return T[slot]||[]}
 function chosen(slot){const l=slotTakes(slot);if(!l.length)return null;const n=S.pick[slot];return l.find(x=>x.n===n)||l.find(x=>x.sel)||l[l.length-1]}
 function offOf(tk){return tk?(S.off[tk.key]!=null?S.off[tk.key]:tk.est):0}
+const chosenA=slot=>chosen(slot+"|a");
+const gains=()=>({s:S.sg!=null?S.sg:(P.playback?1:0.75),v:S.vg!=null?S.vg:1.2});
 function table(){
-  const tb=$("rows");tb.innerHTML="";let have=0,need=0;
+  const tb=$("rows");tb.innerHTML="";let have=0,need=0,haveA=0,needA=0;
+  const takeBtns=(box,slot,l,c,empty)=>{if(!l.length){box.innerHTML='<span class="muted">'+empty+'</span>';return}
+    l.forEach(x=>{const b=document.createElement("button");b.className="tk"+(c&&c.n===x.n?" on":"");b.textContent=x.n;b.title=new Date(x.at).toLocaleString("he-IL");b.onclick=()=>{S.pick[slot]=x.n;save();table();drawTl()};box.appendChild(b)})};
+  const syncCtl=(c,step,q)=>{const sy=document.createElement("span");sy.className="sync";
+    sy.innerHTML='<button class="btn small ghost">−</button><b></b><button class="btn small ghost">+</button>';
+    const b=sy.querySelector("b");b.textContent=(S.off[c.key]!=null?"":"~")+offOf(c).toFixed(step<0.02?3:2);b.className=q==null?"warn":q>6?"good":q>3.5?"warn":"bad";b.title=q==null?"לפי הטלפון (לא נמדד)":"ביטחון "+q.toFixed(1);
+    sy.children[0].onclick=()=>{S.off[c.key]=+(offOf(c)-step).toFixed(4);save();table()};sy.children[2].onclick=()=>{S.off[c.key]=+(offOf(c)+step).toFixed(4);save();table()};return sy};
   P.items.forEach((it,i)=>{(it.who||[]).forEach(w=>{
-    const slot=it.id+"|"+w,l=slotTakes(slot),c=chosen(slot);if(!it.optional){need++;if(c)have++}
+    const slot=it.id+"|"+w,l=slotTakes(slot),c=chosen(slot),la=slotTakes(slot+"|a"),ca=chosenA(slot);
+    if(!it.optional){need++;if(c)have++;if(it.kind!=="dance"){needA++;if(ca)haveA++}}
     const tr=document.createElement("tr");
-    tr.innerHTML='<td class="muted">'+(i+1)+'</td><td class="tx"></td><td class="who"></td><td><div class="takes"></div></td><td></td><td></td>';
+    tr.innerHTML='<td class="muted">'+(i+1)+'</td><td class="tx"></td><td class="who"></td><td><div class="takes"></div></td><td></td><td><div class="takes"></div></td><td></td><td></td>';
     tr.children[1].textContent=it.kind==="dance"?"🎶 "+it.text:strip(it.text);tr.children[2].textContent=nameOf(w);
-    const tk=tr.querySelector(".takes");
-    if(!l.length)tk.innerHTML='<span class="muted">'+(it.optional?"–":"עוד לא צולם")+'</span>';
-    l.forEach(x=>{const b=document.createElement("button");b.className="tk"+(c&&c.n===x.n?" on":"");b.textContent=x.n;b.title=new Date(x.at).toLocaleString("he-IL");b.onclick=()=>{S.pick[slot]=x.n;save();table();drawTl()};tk.appendChild(b)});
-    if(c){const sy=document.createElement("span");sy.className="sync";const q=S.q&&S.q[c.key];
-      sy.innerHTML='<button class="btn small ghost">−</button><b></b><button class="btn small ghost">+</button>';
-      const b=sy.querySelector("b");b.textContent=(S.off[c.key]!=null?"":"~")+offOf(c).toFixed(2);b.className=q==null?"warn":q>6?"good":q>3.5?"warn":"bad";b.title=q==null?"עוד לא סונכרן":"ביטחון "+q.toFixed(1);
-      sy.children[0].onclick=()=>{S.off[c.key]=+(offOf(c)-1/30).toFixed(4);save();table()};sy.children[2].onclick=()=>{S.off[c.key]=+(offOf(c)+1/30).toFixed(4);save();table()};
-      tr.children[4].appendChild(sy);
-      const pv=document.createElement("button");pv.className="btn small ghost";pv.textContent="▶";pv.title="צפייה מהשורה הזו";pv.onclick=()=>{const sg=segs().find(s=>s.slot===slot);playFrom(sg?sg.s0:it.t0)};tr.children[5].appendChild(pv)}
+    if(it.kind==="dance")tr.children[3].innerHTML='<span class="muted">–</span>';else takeBtns(tr.children[3].firstChild,slot+"|a",la,ca,"עוד לא הוקלט");
+    if(ca){tr.children[4].appendChild(syncCtl(ca,0.01,null));const pa=document.createElement("button");pa.className="btn small ghost";pa.textContent="🔊";pa.title="שמיעת הקול עם השיר";pa.onclick=()=>playFrom(Math.max(0,it.t0-2.5),null,null,it.t1+1.5);tr.children[4].appendChild(pa)}
+    takeBtns(tr.children[5].firstChild,slot,l,c,it.optional?"–":"עוד לא צולם");
+    if(c){tr.children[6].appendChild(syncCtl(c,1/30,S.q&&S.q[c.key]));
+      const pv=document.createElement("button");pv.className="btn small ghost";pv.textContent="▶";pv.title="צפייה מהשורה הזו";pv.onclick=()=>{const sg=segs().find(s=>s.slot===slot);playFrom(sg?sg.s0:it.t0)};tr.children[7].appendChild(pv)}
     tb.appendChild(tr)})});
-  $("cnt").textContent=have+" מתוך "+need+" צולמו";
+  $("cnt").textContent="קולות: "+haveA+"/"+needA+" · צילומים: "+have+"/"+need;
 }
 
 /* ---------- the edit: one segment after another, the song underneath ---------- */
@@ -169,7 +175,7 @@ function segs(){
     const nx=lines[i+1],w=(it.who||[])[0],slot=it.id+"|"+w;
     let s1=nx?nx.t0-pre:Math.min(dur,it.t1+1.2);
     if(dance&&it.t0<dance.t0&&(!nx||nx.t0>dance.t0))s1=dance.t0-pre;
-    out.push({s0:it.t0-pre,s1,kind:"line",it,slot,who:w,tk:chosen(slot),synced:true});
+    out.push({s0:it.t0-pre,s1,kind:"line",it,slot,who:w,tk:chosen(slot),tkA:chosenA(slot),synced:true});
     if(dance&&it.t0<dance.t0&&nx&&nx.t0>dance.t0)chunks(dance.t0-pre,nx.t0-pre,true,"solo");
   });
   const last=out[out.length-1];if(last&&last.s1<dur-0.3)chunks(last.s1,dur,false,"outro");
@@ -213,20 +219,33 @@ $("tl").onclick=e=>{const r=e.target.getBoundingClientRect(),dur=P.dur||song.dur
 /* ---------- playback (preview and export share it) ---------- */
 let player=null;
 function playT(){return player?player.off+(ctx.currentTime-player.T0):0}
-function stop(){if(!player)return;try{player.src.stop()}catch(e){}cancelAnimationFrame(player.raf);Object.values(vids).forEach(v=>v.pause());const p=player;player=null;if(p.done)p.done()}
+function stop(){if(!player)return;(player.srcs||[]).forEach(x=>{try{x.stop()}catch(e){}});try{player.src.stop()}catch(e){}cancelAnimationFrame(player.raf);Object.values(vids).forEach(v=>v.pause());const p=player;player=null;if(p.done)p.done()}
 $("bStop").onclick=stop;
-async function playFrom(t0,dest,done){
+async function playFrom(t0,dest,done,t1){
   stop();await ctx.resume();
   // seek the first video before the song starts
   const sg=segs().find(s=>t0>=s.s0&&t0<s.s1);if(sg&&sg.tk){const v=vidFor(sg.tk);await ready(v);v.currentTime=Math.max(0,srcTime(sg,t0));await new Promise(r=>{v.onseeked=r;setTimeout(r,800)})}
-  const src=ctx.createBufferSource();src.buffer=song;if(dest)src.connect(dest);src.connect(ctx.destination);
-  const T0=ctx.currentTime+0.15;src.start(T0,t0);
-  player={src,T0,off:t0,done};
-  const loop=()=>{if(!player)return;const t=playT();if(t>=(P.dur||song.duration)){stop();return}drawFrame(Math.max(t0,t),true);player.raf=requestAnimationFrame(loop)};loop();
+  await loadVoices();const G=gains(),out=ctx.createGain();out.connect(ctx.destination);if(dest)out.connect(dest);
+  const src=ctx.createBufferSource(),gs=ctx.createGain();src.buffer=playback||song;gs.gain.value=G.s;src.connect(gs);gs.connect(out);
+  const T0=ctx.currentTime+0.2;src.start(T0,t0);const srcs=voiceSources(t0,T0,out,G.v);
+  player={src,srcs,T0,off:t0,done};const end=t1||(P.dur||song.duration);
+  const loop=()=>{if(!player)return;const t=playT();if(t>=end){stop();return}drawFrame(Math.max(t0,t),true);player.raf=requestAnimationFrame(loop)};loop();
 }
 $("bPlay").onclick=()=>playFrom(0);
 function ready(v){return new Promise(r=>{if(v.readyState>=2)return r();v.addEventListener("canplay",()=>r(),{once:true});setTimeout(r,8000)})}
 
+/* ---------- voices: each recorded take plays only around its own line, with short fades ---------- */
+let playback=null;
+function voiceWins(){return segs().filter(s=>s.kind==="line"&&s.tkA).map(s=>({s,a:Math.max(0,s.it.t0-0.45),b:s.s1+0.35,off:offOf(s.tkA),key:s.tkA.key}))}
+async function loadVoices(){
+  if(P.playback&&!playback){try{playback=await ctx.decodeAudioData(await (await fetch(API+"?a=f&k="+encodeURIComponent(P.playback))).arrayBuffer())}catch(e){}}
+  for(const w of voiceWins()){if(vbuf[w.key])continue;const b=await (await fetch(API+"?a=f&k="+encodeURIComponent(w.key))).blob();blobs[w.key+"#b"]=b;vbuf[w.key]=await ctx.decodeAudioData(await b.arrayBuffer())}}
+function voiceSources(t0,T0,out,vg,c){c=c||ctx;const list=[];
+  for(const w of voiceWins()){const buf=vbuf[w.key];if(!buf||w.b<=t0)continue;
+    const a=Math.max(w.a,t0),g=c.createGain(),src=c.createBufferSource();src.buffer=buf;src.connect(g);g.connect(out);
+    const at=T0+(a-t0),bt=T0+(w.b-t0),f=0.04;g.gain.setValueAtTime(0,0);g.gain.setValueAtTime(0,at);g.gain.linearRampToValueAtTime(vg,at+f);g.gain.setValueAtTime(vg,Math.max(at+f,bt-0.12));g.gain.linearRampToValueAtTime(0,bt);
+    const srcPos=a-w.off;if(srcPos>=buf.duration)continue;if(srcPos>=0)src.start(at,srcPos);else src.start(at-srcPos,0);src.stop(bt+0.05);list.push(src)}
+  return list}
 /* ---------- media: every chosen take once, as a local blob ---------- */
 function used(){const m=new Map();segs().forEach(s=>{if(s.tk)m.set(s.tk.key,s)});return m}
 function work(p,t){$("work").hidden=p==null;if(p!=null){$("workBar").style.width=(100*p)+"%";$("workTxt").textContent=t||""}}
@@ -288,19 +307,28 @@ $("bPremiere").onclick=async()=>{
     const name=String(fi).padStart(2,"0")+" - "+safe(label)+" - "+safe(nameOf(s.who))+" - "+s.tk.n+"."+ext;
     fileOf[s.tk.key]={id:"file-"+fi,name,dur:Math.round((durs[s.tk.key]||30)*FPS),w:s.tk.w||1280,h:s.tk.h||720};files.push({path:"media/"+name,blob:blobs[s.tk.key+"#b"]})}
   const songName="song."+(P.song.split(".").pop()||"mp3");files.push({path:"media/"+songName,blob:await (await fetch(API+"?a=f&k="+encodeURIComponent(P.song))).blob()});
+  await loadVoices();const VW=voiceWins(),vfile={};let vi=0;
+  for(const w of VW){if(vfile[w.key])continue;vi++;const nm="קול "+String(vi).padStart(2,"0")+" - "+safe(strip(w.s.it.text).split(" ").slice(0,4).join(" "))+" - "+safe(nameOf(w.s.who))+".wav";vfile[w.key]={id:"vf-"+vi,name:nm,dur:Math.round(vbuf[w.key].duration*FPS)};files.push({path:"media/vocals/"+nm,blob:blobs[w.key+"#b"]})}
+  let stemName=null;if(VW.length){work(0.5,"מכין ערוץ קולות מסונכרן…");const dur=P.dur||song.duration,oc=new OfflineAudioContext(1,Math.ceil(dur*48000),48000);voiceSources(0,0,oc.destination,1,oc);const st=await oc.startRendering();stemName="כל הקולות - מסונכרן לשיר.wav";files.push({path:"media/"+stemName,blob:wavOf(st.getChannelData(0),48000)})}
   const rate="<rate><timebase>"+FPS+"</timebase><ntsc>FALSE</ntsc></rate>",total=Math.round((P.dur||song.duration)*FPS);
   const seen={};let ci=0;
   const vItems=ss.filter(s=>s.tk).map(s=>{const f=fileOf[s.tk.key],st=Math.round(s.s0*FPS),en=Math.round(s.s1*FPS),inn=Math.max(0,Math.round(srcTime(s,s.s0)*FPS));
     const fx=seen[f.id]?'<file id="'+f.id+'"/>':'<file id="'+f.id+'"><name>'+esc(f.name)+'</name><pathurl>'+esc("media/"+encodeURIComponent(f.name))+'</pathurl>'+rate+'<duration>'+f.dur+'</duration><media><video><samplecharacteristics><width>'+f.w+'</width><height>'+f.h+'</height></samplecharacteristics></video><audio><channelcount>1</channelcount></audio></media></file>';seen[f.id]=1;
     return '<clipitem id="ci-'+(++ci)+'"><name>'+esc(f.name)+'</name><enabled>TRUE</enabled><duration>'+f.dur+'</duration>'+rate+'<start>'+st+'</start><end>'+en+'</end><in>'+inn+'</in><out>'+(inn+en-st)+'</out>'+fx+(s.kind==="line"?'<comments><mastercomment1>'+esc(nameOf(s.who))+'</mastercomment1><mastercomment2>'+esc(strip(s.it.text))+'</mastercomment2></comments>':'')+'</clipitem>'});
   const aItem='<clipitem id="ci-song"><name>'+songName+'</name><enabled>TRUE</enabled><duration>'+total+'</duration>'+rate+'<start>0</start><end>'+total+'</end><in>0</in><out>'+total+'</out><file id="file-song"><name>'+songName+'</name><pathurl>media/'+songName+'</pathurl>'+rate+'<duration>'+total+'</duration><media><audio><channelcount>2</channelcount></audio></media></file><sourcetrack><mediatype>audio</mediatype><trackindex>1</trackindex></sourcetrack></clipitem>';
+  function vTracks(){if(!VW.length)return'';const seenV={},tr=[[],[]];let k=0;
+    VW.forEach((w,i)=>{const f=vfile[w.key],st=Math.round(w.a*FPS),en=Math.round(w.b*FPS),inn=Math.max(0,Math.round((w.a-w.off)*FPS));const fx=seenV[f.id]?'<file id="'+f.id+'"/>':'<file id="'+f.id+'"><name>'+esc(f.name)+'</name><pathurl>'+esc('media/vocals/'+encodeURIComponent(f.name))+'</pathurl>'+rate+'<duration>'+f.dur+'</duration><media><audio><channelcount>1</channelcount></audio></media></file>';seenV[f.id]=1;
+      tr[i%2].push('<clipitem id="va-'+(++k)+'"><name>'+esc(f.name)+'</name><enabled>TRUE</enabled><duration>'+f.dur+'</duration>'+rate+'<start>'+st+'</start><end>'+en+'</end><in>'+inn+'</in><out>'+(inn+en-st)+'</out>'+fx+'<sourcetrack><mediatype>audio</mediatype><trackindex>1</trackindex></sourcetrack></clipitem>')});
+    const stem=stemName?'<track><clipitem id="stem"><name>'+esc(stemName)+'</name><enabled>FALSE</enabled><duration>'+total+'</duration>'+rate+'<start>0</start><end>'+total+'</end><in>0</in><out>'+total+'</out><file id="file-stem"><name>'+esc(stemName)+'</name><pathurl>'+esc('media/'+encodeURIComponent(stemName))+'</pathurl>'+rate+'<duration>'+total+'</duration><media><audio><channelcount>1</channelcount></audio></media></file><sourcetrack><mediatype>audio</mediatype><trackindex>1</trackindex></sourcetrack></clipitem></track>':'';
+    return tr.map(t=>'<track>'+t.join('')+'</track>').join('')+stem}
   const markers=P.lines.map(l=>'<marker><name>'+esc(strip(l.text))+'</name><in>'+Math.round(l.t0*FPS)+'</in><out>-1</out></marker>').join("");
-  const xml='<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE xmeml>\n<xmeml version="4"><sequence id="seq-1"><name>'+esc(P.title)+' - קליפ מהבית</name><duration>'+total+'</duration>'+rate+markers+'<media><video><format><samplecharacteristics>'+rate+'<width>1920</width><height>1080</height><pixelaspectratio>square</pixelaspectratio><fielddominance>none</fielddominance></samplecharacteristics></format><track>'+vItems.join("")+'</track></video><audio><track>'+aItem+'</track></audio></media></sequence></xmeml>';
-  const readme="קליפ מהבית – "+P.title+"\r\n\r\n1. מחלצים את כל התיקייה (ZIP) למקום קבוע במחשב.\r\n2. בפרימייר: File > Import ובוחרים את הקובץ "+safe(P.title)+".xml\r\n3. אם פרימייר שואל איפה הקבצים (Link Media) – בוחרים את הקובץ הראשון בתיקייה media, והשאר נמצאים לבד.\r\n\r\nהרצף: 30 פריימים, 1920x1080. ערוץ וידאו 1 – העריכה האוטומטית, ערוץ אודיו 1 – השיר מהאולפן.\r\nבכל קליפ מופיעים בהערות שם המשתתף והשורה, ועל ציר הזמן יש סמן לכל שורה.\r\nהצילומים עצמם בתיקייה media (כולל הקול המקורי מהטלפון, למקרה שצריך לבדוק סנכרון).\r\n";
+  const xml='<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE xmeml>\n<xmeml version="4"><sequence id="seq-1"><name>'+esc(P.title)+' - קליפ מהבית</name><duration>'+total+'</duration>'+rate+markers+'<media><video><format><samplecharacteristics>'+rate+'<width>1920</width><height>1080</height><pixelaspectratio>square</pixelaspectratio><fielddominance>none</fielddominance></samplecharacteristics></format><track>'+vItems.join("")+'</track></video><audio><track>'+aItem+'</track>'+vTracks()+'</audio></media></sequence></xmeml>';
+  const readme="קליפ מהבית – "+P.title+"\r\n\r\n1. מחלצים את כל התיקייה (ZIP) למקום קבוע במחשב.\r\n2. בפרימייר: File > Import ובוחרים את הקובץ "+safe(P.title)+".xml\r\n3. אם פרימייר שואל איפה הקבצים (Link Media) – בוחרים את הקובץ הראשון בתיקייה media, והשאר נמצאים לבד.\r\n\r\nהרצף: 30 פריימים, 1920x1080. ערוץ וידאו 1 – העריכה האוטומטית, ערוץ אודיו 1 – השיר, ערוצים 2-3 – הקולות שהמשתתפים הקליטו (כל שורה במקומה), ערוץ 4 (כבוי) – כל הקולות כקובץ אחד מסונכרן לשיר, בשביל מיקס בקיובייס: גוררים אותו לתחילת השיר.\r\nבכל קליפ מופיעים בהערות שם המשתתף והשורה, ועל ציר הזמן יש סמן לכל שורה.\r\nהצילומים עצמם בתיקייה media (כולל הקול המקורי מהטלפון, למקרה שצריך לבדוק סנכרון).\r\n";
   files.unshift({path:safe(P.title)+".xml",blob:new Blob([xml])},{path:"קרא אותי.txt",blob:new Blob(["\ufeff"+readme])},{path:"edit.json",blob:new Blob([JSON.stringify({title:P.title,fps:FPS,segments:ss.map(s=>({s0:s.s0,s1:s.s1,kind:s.kind,who:nameOf(s.who),file:s.tk?fileOf[s.tk.key].name:null,src_in:s.tk?srcTime(s,s.s0):null,line:s.it?strip(s.it.text):null}))},null,1)])});
   const zip=await makeZip(files,p=>work(p,"אורז ZIP…"));
   const a=document.createElement("a");a.href=URL.createObjectURL(zip);a.download=safe(P.title)+" - פרימייר.zip";a.click();work(null);toast("✓ חבילת פרימייר ירדה");
 };
+function wavOf(pcm,sr){const n=pcm.length,b=new ArrayBuffer(44+n*2),v=new DataView(b);const w=(o,t)=>{for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i))};w(0,"RIFF");v.setUint32(4,36+n*2,true);w(8,"WAVE");w(12,"fmt ");v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,"data");v.setUint32(40,n*2,true);for(let i=0;i<n;i++){const x=Math.max(-1,Math.min(1,pcm[i]));v.setInt16(44+i*2,x<0?x*0x8000:x*0x7FFF,true)}return new Blob([b],{type:"audio/wav"})}
 /* store-only ZIP with UTF-8 names (no compression: videos are already compressed) */
 const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
 function crc32(u){let c=0xFFFFFFFF;for(let i=0;i<u.length;i++)c=CRC[(c^u[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0}

@@ -47,23 +47,23 @@ async function route(req, env) {
     if (p.closed) return J({ ok: false, error: 'ההקלטות לפרויקט הזה נסגרו' }, 403);
     const item = q.get('item') || ''; const it = mine.find(x => x.id === item); if (!it) return J({ ok: false, error: 'פריט לא קיים' }, 400);
     const as = q.get('as') && who.all ? q.get('as') : who.k; // the "all lines" link records in the name of the item's singer
-    const slot = item + '|' + as;
+    const isA = q.get('kind') === 'a'; const slot = item + '|' + as + (isA ? '|a' : '');
     if (a === 'up') {
       if (req.method !== 'PUT') return J({ ok: false }, 405);
       const list = takes[slot] || []; if (list.length >= MAX_TAKES) return J({ ok: false, error: 'אפשר עד ' + MAX_TAKES + ' צילומים לכל שורה' }, 400);
       const len = +(req.headers.get('Content-Length') || 0); if (len > MAX_VIDEO) return J({ ok: false, error: 'הסרטון גדול מדי' }, 413);
-      const ext = /^(mp4|webm|mov)$/.test(q.get('ext') || '') ? q.get('ext') : 'mp4';
+      const ext = isA ? 'wav' : (/^(mp4|webm|mov)$/.test(q.get('ext') || '') ? q.get('ext') : 'mp4');
       const n = list.reduce((m, x) => Math.max(m, x.n), 0) + 1;
-      const key = 'hc/v/' + id + '/' + item + '-' + as + '-' + n + '-' + rnd(4) + '.' + ext;
-      const ct = req.headers.get('Content-Type') || 'video/' + ext;
+      const key = 'hc/v/' + id + '/' + item + '-' + as + (isA ? '-voice' : '') + '-' + n + '-' + rnd(4) + '.' + ext;
+      const ct = isA ? 'audio/wav' : (req.headers.get('Content-Type') || 'video/' + ext);
       const put = await env.BUCKET.put(key, req.body, { httpMetadata: { contentType: ct } });
       if (!put || put.size < 2000) { if (put) await env.BUCKET.delete(key); return J({ ok: false, error: 'הסרטון לא הגיע במלואו' }, 400); }
-      const meta = { n, key, size: put.size, at: Date.now(), est: +q.get('est') || null, w: +q.get('w') || 0, h: +q.get('h') || 0, by: who.k, ua: (req.headers.get('User-Agent') || '').slice(0, 160) };
+      const meta = { n, key, size: put.size, at: Date.now(), est: +q.get('est') || null, lat: +q.get('lat') || null, kind: isA ? 'a' : 'v', w: +q.get('w') || 0, h: +q.get('h') || 0, by: who.k, ua: (req.headers.get('User-Agent') || '').slice(0, 160) };
       list.forEach(x => delete x.sel); meta.sel = true; list.push(meta); takes[slot] = list;
       await putJ(env, tk, takes); return J({ ok: true, n, key, size: put.size });
     }
     if (a === 'pick') {
-      const b = await req.json(); const list = takes[(b.item || '') + '|' + (b.as && who.all ? b.as : who.k)] || [];
+      const b = await req.json(); const list = takes[(b.item || '') + '|' + (b.as && who.all ? b.as : who.k) + (b.kind === 'a' ? '|a' : '')] || [];
       if (!list.some(x => x.n === b.n)) return J({ ok: false, error: 'לא נמצא' }, 404);
       list.forEach(x => { if (x.n === b.n) x.sel = true; else delete x.sel; }); await putJ(env, tk, takes); return J({ ok: true });
     }
@@ -87,9 +87,9 @@ async function route(req, env) {
   if (a === 'song') {
     if (req.method !== 'PUT') return J({ ok: false }, 405);
     const ext = /^(mp3|m4a|wav)$/.test(q.get('ext') || '') ? q.get('ext') : 'mp3';
-    const key = 'hc/s/' + id + '/song-' + rnd(4) + '.' + ext;
+    const role = q.get('role') === 'playback' ? 'playback' : 'song'; const key = 'hc/s/' + id + '/' + role + '-' + rnd(4) + '.' + ext;
     await env.BUCKET.put(key, req.body, { httpMetadata: { contentType: ext === 'mp3' ? 'audio/mpeg' : 'audio/' + ext } });
-    p.song = key; await putJ(env, 'hc/p/' + id + '.json', p); return J({ ok: true, key });
+    p[role] = key; await putJ(env, 'hc/p/' + id + '.json', p); return J({ ok: true, key });
   }
   if (a === 'all') {
     const takes = {};

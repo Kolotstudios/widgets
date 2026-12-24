@@ -11,3 +11,9 @@ Drive / Dropbox / MEGA / direct link), `ks_log` and `ks_s_logs` (problems and ta
 
 Not live: `13e0915` on `main` (B-Sound jingle lyrics template as version 1, `bs_ver` = `mix3`). It was committed by
 another session and has not been approved for deployment here; `main` therefore differs from the live build by that commit only.
+
+# `kolot-homeclip` worker (קליפ מהבית)
+
+| Deployed (UTC) | Source | Notes |
+|---|---|---|
+| 2026-12-24 11:10 | `cloudflare/homeclip-worker.js` (minified with esbuild) | New worker, binding `BUCKET` → R2 bucket `kolot-homeclip`. Studio key set once with `?a=setup` (hash in `hc/config.json`). |

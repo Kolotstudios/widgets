@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>קליפ מהבית – סטודיו</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700;800&display=swap">
+<style>
+/* Studio: who filmed what, sync, automatic edit, MP4 export and a Premiere package. */
+:root{--bg:#16111c;--paper:#201929;--ink:#f0eaf5;--muted:#a99db6;--line:#382d45;--accent:#b78bf0;--gold:#ffd166;--rec:#f0566b;--ok:#5cc58a;--f:"Rubik",system-ui,Arial,sans-serif}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--f)}
+.wrap{max-width:1280px;margin:0 auto;padding:16px;display:grid;gap:14px}
+h1{margin:0;font-size:24px}h2{margin:0;font-size:18px}p{margin:0}.muted{color:var(--muted)}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:14px;display:grid;gap:10px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.sp{flex:1}
+.btn{border:0;border-radius:11px;padding:9px 14px;font:600 15px var(--f);background:var(--accent);color:#1b1325;cursor:pointer;text-decoration:none;display:inline-flex;gap:6px;align-items:center}
+.btn.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line)}.btn.ok{background:var(--ok);color:#0d2416}.btn.small{padding:5px 9px;font-size:13px;border-radius:9px}
+.btn:disabled{opacity:.4}
+input[type=text],input[type=password]{font:inherit;background:#1a1422;color:var(--ink);border:1.5px solid var(--line);border-radius:10px;padding:8px 10px}
+.grid{display:grid;grid-template-columns:1.25fr 1fr;gap:14px;align-items:start}
+@media(max-width:1000px){.grid{grid-template-columns:1fr}}
+.stage{position:relative;background:#000;border-radius:12px;overflow:hidden}
+.stage canvas{display:block;width:100%;aspect-ratio:16/9}
+.links{display:grid;gap:6px}
+.lk{display:grid;grid-template-columns:110px 1fr auto auto;gap:8px;align-items:center;font-size:14px}
+.lk code{direction:ltr;text-align:left;font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{border-bottom:1px solid var(--line);padding:6px 4px;text-align:right;vertical-align:middle}
+th{color:var(--muted);font-weight:500;font-size:12px}
+.tx{font-weight:600}.who{color:var(--gold);font-weight:600;white-space:nowrap}
+.takes{display:flex;gap:4px;flex-wrap:wrap}
+.tk{border:1.5px solid var(--line);background:#1a1422;color:var(--ink);border-radius:8px;padding:2px 8px;font:600 13px var(--f);cursor:pointer}
+.tk.on{background:var(--accent);color:#1b1325;border-color:var(--accent)}
+.sync{font-variant-numeric:tabular-nums;direction:ltr;display:inline-flex;gap:3px;align-items:center;white-space:nowrap}
+.sync b{min-width:62px;text-align:center}.good{color:var(--ok)}.warn{color:var(--gold)}.bad{color:var(--rec)}
+.bar{height:8px;border-radius:99px;background:#2d2340;overflow:hidden}.bar i{display:block;height:100%;width:0;background:var(--accent)}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none;z-index:60}
+.toast.show{opacity:1}
+#tl{display:block;width:100%;height:46px;border-radius:8px;background:#120d18;cursor:pointer}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="row"><div><div class="muted" style="font-size:13px">אולפני קולות</div><h1 id="title">קליפ מהבית – סטודיו</h1></div><span class="sp"></span><span id="status" class="muted"></span></div>
+
+  <section class="card" id="keyCard" hidden>
+    <h2>כניסת סטודיו</h2>
+    <div class="row"><input type="password" id="keyIn" placeholder="מפתח סטודיו" style="flex:1;direction:ltr"><button class="btn" id="keyGo">כניסה</button></div>
+  </section>
+
+  <section class="card" id="listCard" hidden><h2>פרויקטים</h2><div id="plist"></div></section>
+
+  <div id="proj" hidden>
+    <div class="grid">
+      <section class="card">
+        <div class="stage"><canvas id="cv" width="1280" height="720"></canvas></div>
+        <canvas id="tl" width="1200" height="46"></canvas>
+        <div class="row">
+          <button class="btn" id="bPlay">▶ צפייה בעריכה</button><button class="btn ghost" id="bStop">■ עצירה</button>
+          <span id="clock" class="muted" style="direction:ltr;font-variant-numeric:tabular-nums">0:00</span><span class="sp"></span>
+          <label class="row muted"><input type="checkbox" id="subs"> כתוביות</label>
+          <label class="row muted"><input type="checkbox" id="names" checked> שמות</label>
+        </div>
+        <div class="row">
+          <button class="btn ok" id="bSync">🎯 סנכרון אוטומטי</button>
+          <button class="btn" id="bExport">⬇ ייצוא MP4</button>
+          <button class="btn" id="bPremiere">⬇ פרויקט פרימייר (ZIP)</button>
+          <span class="sp"></span><button class="btn ghost small" id="bReload">↻ רענון צילומים</button>
+        </div>
+        <div id="work" hidden><div class="bar"><i id="workBar"></i></div><p class="muted" id="workTxt"></p></div>
+      </section>
+      <section class="card">
+        <div class="row"><h2>קישורים למשתתפים</h2><span class="sp"></span><label class="row muted"><input type="checkbox" id="closed"> סגירת ההקלטות</label></div>
+        <div class="links" id="links"></div>
+      </section>
+    </div>
+    <section class="card">
+      <div class="row"><h2>הצילומים</h2><span class="muted" id="cnt"></span></div>
+      <table><thead><tr><th>#</th><th>שורה</th><th>מי</th><th>צילומים</th><th>סנכרון</th><th></th></tr></thead><tbody id="rows"></tbody></table>
+    </section>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+const API=new URLSearchParams(location.search).get("api")||"https://kolot-homeclip.kolot-studios.workers.dev/",PAGE=location.origin+location.pathname.replace(/home-clip-studio\.html$/,"home-clip.html");
+const $=id=>document.getElementById(id);
+const strip=s=>String(s||"").replace(/[\u0591-\u05C7]/g,"");
+const fmt=s=>Math.floor(s/60)+":"+String(Math.floor(s%60)).padStart(2,"0");
+function toast(t,ms){const e=$("toast");e.textContent=t;e.classList.add("show");clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove("show"),ms||2600)}
+const hp=new URLSearchParams(location.hash.slice(1));
+let KEY=hp.get("key")||localStorage.getItem("hcKey")||"",PID=hp.get("id")||"";
+let P=null,T={},S={pick:{},off:{},subs:false,names:true},ctx=null,song=null,songMono=null;
+const vids={},blobs={},durs={};
+
+async function api(a,q,body,method){
+  const r=await fetch(API+"?a="+a+(q||"")+"&key="+encodeURIComponent(KEY),body!==undefined?{method:method||"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{});
+  const j=await r.json().catch(()=>({ok:false,error:"שגיאת תקשורת"}));if(!j.ok)throw new Error(j.error||"שגיאה");return j}
+async function start(){
+  if(!KEY){$("keyCard").hidden=false;return}
+  localStorage.setItem("hcKey",KEY);
+  if(!PID){try{const j=await api("list");$("listCard").hidden=false;$("plist").innerHTML="";j.projects.forEach(p=>{const a=document.createElement("a");a.className="btn ghost";a.style.margin="4px";a.textContent=p.title+" · "+p.people+" משתתפים";a.href="#id="+p.id;a.onclick=()=>setTimeout(()=>location.reload(),50);$("plist").appendChild(a)})}catch(e){$("keyCard").hidden=false;toast(e.message)}return}
+  await loadProject();
+}
+$("keyGo").onclick=()=>{KEY=$("keyIn").value.trim();$("keyCard").hidden=true;start()};
+async function loadProject(){
+  const j=await api("all","&id="+PID);P=j.project;T=j.takes;S=Object.assign({pick:{},off:{},subs:false,names:true},P.studio||{});
+  $("title").textContent=P.title;$("proj").hidden=false;$("subs").checked=!!S.subs;$("names").checked=S.names!==false;$("closed").checked=!!P.closed;
+  links();table();
+  if(!song){$("status").textContent="טוען את השיר…";
+    if(!ctx)ctx=new (window.AudioContext||window.webkitAudioContext)();
+    const ab=await (await fetch(API+"?a=f&k="+encodeURIComponent(P.song))).arrayBuffer();
+    song=await ctx.decodeAudioData(ab);songMono=mono(song);$("status").textContent=""}
+  drawTl();drawFrame(0);
+}
+const save=(()=>{let t;return()=>{clearTimeout(t);t=setTimeout(()=>api("set","&id="+PID,{studio:S}).catch(e=>toast("לא נשמר: "+e.message)),600)}})();
+$("subs").onchange=()=>{S.subs=$("subs").checked;save();drawFrame(playT())};
+$("names").onchange=()=>{S.names=$("names").checked;save();drawFrame(playT())};
+$("closed").onchange=()=>api("set","&id="+PID,{closed:$("closed").checked}).then(()=>toast($("closed").checked?"ההקלטות נסגרו":"ההקלטות פתוחות"));
+$("bReload").onclick=()=>loadProject().then(()=>toast("עודכן"));
+
+function links(){
+  const box=$("links");box.innerHTML="";
+  P.people.forEach(p=>{
+    const url=PAGE+"#id="+P.id+"&t="+p.tok;const n=P.items.filter(it=>p.all||(it.who||[]).includes(p.k)).length;
+    const d=document.createElement("div");d.className="lk";
+    d.innerHTML='<b></b><code></code><button class="btn small ghost">העתקה</button><a class="btn small" target="_blank" rel="noopener">פתיחה</a>';
+    d.querySelector("b").textContent=p.name+(p.all?"":" ("+n+")");d.querySelector("code").textContent=url;d.querySelector("a").href=url;
+    d.querySelector("button").onclick=()=>navigator.clipboard.writeText(url).then(()=>toast("הקישור הועתק"));
+    box.appendChild(d)});
+}
+const nameOf=k=>(P.people.find(p=>p.k===k)||{}).name||"";
+function slotTakes(slot){return T[slot]||[]}
+function chosen(slot){const l=slotTakes(slot);if(!l.length)return null;const n=S.pick[slot];return l.find(x=>x.n===n)||l.find(x=>x.sel)||l[l.length-1]}
+function offOf(tk){return tk?(S.off[tk.key]!=null?S.off[tk.key]:tk.est):0}
+function table(){
+  const tb=$("rows");tb.innerHTML="";let have=0,need=0;
+  P.items.forEach((it,i)=>{(it.who||[]).forEach(w=>{
+    const slot=it.id+"|"+w,l=slotTakes(slot),c=chosen(slot);if(!it.optional){need++;if(c)have++}
+    const tr=document.createElement("tr");
+    tr.innerHTML='<td class="muted">'+(i+1)+'</td><td class="tx"></td><td class="who"></td><td><div class="takes"></div></td><td></td><td></td>';
+    tr.children[1].textContent=it.kind==="dance"?"🎶 "+it.text:strip(it.text);tr.children[2].textContent=nameOf(w);
+    const tk=tr.querySelector(".takes");
+    if(!l.length)tk.innerHTML='<span class="muted">'+(it.optional?"–":"עוד לא צולם")+'</span>';
+    l.forEach(x=>{const b=document.createElement("button");b.className="tk"+(c&&c.n===x.n?" on":"");b.textContent=x.n;b.title=new Date(x.at).toLocaleString("he-IL");b.onclick=()=>{S.pick[slot]=x.n;save();table();drawTl()};tk.appendChild(b)});
+    if(c){const sy=document.createElement("span");sy.className="sync";const q=S.q&&S.q[c.key];
+      sy.innerHTML='<button class="btn small ghost">−</button><b></b><button class="btn small ghost">+</button>';
+      const b=sy.querySelector("b");b.textContent=(S.off[c.key]!=null?"":"~")+offOf(c).toFixed(2);b.className=q==null?"warn":q>6?"good":q>3.5?"warn":"bad";b.title=q==null?"עוד לא סונכרן":"ביטחון "+q.toFixed(1);
+      sy.children[0].onclick=()=>{S.off[c.key]=+(offOf(c)-1/30).toFixed(4);save();table()};sy.children[2].onclick=()=>{S.off[c.key]=+(offOf(c)+1/30).toFixed(4);save();table()};
+      tr.children[4].appendChild(sy);
+      const pv=document.createElement("button");pv.className="btn small ghost";pv.textContent="▶";pv.title="צפייה מהשורה הזו";pv.onclick=()=>{const sg=segs().find(s=>s.slot===slot);playFrom(sg?sg.s0:it.t0)};tr.children[5].appendChild(pv)}
+    tb.appendChild(tr)})});
+  $("cnt").textContent=have+" מתוך "+need+" צולמו";
+}
+
+/* ---------- the edit: one segment after another, the song underneath ---------- */
+function segs(){
+  const lines=P.items.filter(it=>it.kind==="line").sort((a,b)=>a.t0-b.t0),dance=P.items.find(it=>it.kind==="dance");
+  const pre=0.12,out=[],dur=P.dur||song.duration;
+  const danceTakes=dance?(dance.who||[]).map(w=>({slot:dance.id+"|"+w,w,tk:chosen(dance.id+"|"+w)})).filter(x=>x.tk):[];
+  const chunks=(s0,s1,synced,tag)=>{const L=4.4;let i=0;for(let a=s0;a<s1-0.3;a+=L,i++){const b=Math.min(s1,a+L);const d=danceTakes.length?danceTakes[(i+(tag==="outro"?2:0))%danceTakes.length]:null;
+    out.push({s0:a,s1:b,kind:"dance",tag,slot:d&&d.slot,who:d&&d.w,tk:d&&d.tk,synced,src0:synced?null:2+((i*3.1)%8)});}};
+  const firstStart=lines[0]?lines[0].t0-pre:dur;
+  chunks(0,firstStart,false,"intro");
+  lines.forEach((it,i)=>{
+    const nx=lines[i+1],w=(it.who||[])[0],slot=it.id+"|"+w;
+    let s1=nx?nx.t0-pre:Math.min(dur,it.t1+1.2);
+    if(dance&&it.t0<dance.t0&&(!nx||nx.t0>dance.t0))s1=dance.t0-pre;
+    out.push({s0:it.t0-pre,s1,kind:"line",it,slot,who:w,tk:chosen(slot),synced:true});
+    if(dance&&it.t0<dance.t0&&nx&&nx.t0>dance.t0)chunks(dance.t0-pre,nx.t0-pre,true,"solo");
+  });
+  const last=out[out.length-1];if(last&&last.s1<dur-0.3)chunks(last.s1,dur,false,"outro");
+  return out}
+function srcTime(sg,t){return sg.synced?t-offOf(sg.tk):sg.src0+(t-sg.s0)}
+
+/* ---------- drawing ---------- */
+const cv=$("cv"),g=cv.getContext("2d");
+function vidFor(tk){if(!tk)return null;if(vids[tk.key])return vids[tk.key];
+  const v=document.createElement("video");v.muted=true;v.playsInline=true;v.preload="auto";v.crossOrigin="anonymous";
+  v.src=blobs[tk.key]?blobs[tk.key]:API+"?a=f&k="+encodeURIComponent(tk.key);v.onloadedmetadata=()=>{durs[tk.key]=v.duration};vids[tk.key]=v;return v}
+function cover(v){const W=cv.width,H=cv.height,vw=v.videoWidth,vh=v.videoHeight;if(!vw)return;
+  if(vw<vh){g.filter="blur(24px) brightness(.55)";const s=Math.max(W/vw,H/vh);g.drawImage(v,(W-vw*s)/2,(H-vh*s)/2,vw*s,vh*s);g.filter="none";const s2=H/vh;g.drawImage(v,(W-vw*s2)/2,0,vw*s2,H);return}
+  const s=Math.max(W/vw,H/vh);g.drawImage(v,(W-vw*s)/2,(H-vh*s)/2,vw*s,vh*s)}
+function card(text,sub){const W=cv.width,H=cv.height;const gr=g.createLinearGradient(0,0,W,H);gr.addColorStop(0,"#2b1450");gr.addColorStop(1,"#120a22");g.fillStyle=gr;g.fillRect(0,0,W,H);
+  g.fillStyle="#fff";g.textAlign="center";g.direction="rtl";g.font="800 "+Math.round(H*0.07)+"px Rubik";wrapText(text,W/2,H*0.47,W*0.8,H*0.085);if(sub){g.fillStyle="#ffd166";g.font="600 "+Math.round(H*0.04)+"px Rubik";g.fillText(sub,W/2,H*0.72)}}
+function wrapText(t,x,y,max,lh){const w=String(t).split(" ");let line="",lines=[];w.forEach(x0=>{const tt=line?line+" "+x0:x0;if(g.measureText(tt).width>max&&line){lines.push(line);line=x0}else line=tt});if(line)lines.push(line);lines.forEach((l,i)=>g.fillText(l,x,y+(i-(lines.length-1)/2)*lh))}
+function overlays(sg,t){const W=cv.width,H=cv.height;g.direction="rtl";
+  if(sg.tag==="intro"&&t>0.6&&t<6.5){const a=Math.min(1,(t-0.6)/0.6,(6.5-t)/0.6);g.globalAlpha=a;g.fillStyle="rgba(0,0,0,.45)";g.fillRect(0,H*0.36,W,H*0.28);g.fillStyle="#fff";g.textAlign="center";g.font="800 "+Math.round(H*0.08)+"px Rubik";g.fillText(P.title,W/2,H*0.5);g.fillStyle="#ffd166";g.font="600 "+Math.round(H*0.035)+"px Rubik";g.fillText("קליפ מהבית · אולפני קולות",W/2,H*0.58);g.globalAlpha=1}
+  if(S.names!==false&&sg.kind==="line"&&sg.who){const k=t-sg.s0;if(k>0.15&&k<2.8){const a=Math.min(1,(k-0.15)/0.3,(2.8-k)/0.4);g.globalAlpha=a;g.font="700 "+Math.round(H*0.045)+"px Rubik";const nm=nameOf(sg.who),tw=g.measureText(nm).width;g.fillStyle="rgba(183,139,240,.92)";const x=W-W*0.04,y=H*0.80;g.beginPath();g.roundRect(x-tw-H*0.05,y-H*0.055,tw+H*0.05,H*0.08,H*0.02);g.fill();g.fillStyle="#1b1325";g.textAlign="right";g.fillText(nm,x-H*0.025,y);g.globalAlpha=1}}
+  if(S.subs){const l=P.lines.find(l=>t>=l.t0-0.1&&t<=l.t1+0.2);if(l){g.font="700 "+Math.round(H*0.05)+"px Rubik";g.textAlign="center";g.lineWidth=H*0.009;g.strokeStyle="rgba(0,0,0,.85)";g.strokeText(strip(l.text),W/2,H*0.93);g.fillStyle="#fff";g.fillText(strip(l.text),W/2,H*0.93)}}
+  const dur=P.dur||song.duration;if(t>dur-2.2){g.fillStyle="rgba(0,0,0,"+Math.min(1,(t-(dur-2.2))/1.6)+")";g.fillRect(0,0,W,H)}}
+function drawFrame(t,live){
+  const ss=segs(),sg=ss.find(s=>t>=s.s0&&t<s.s1)||ss[ss.length-1];if(!sg)return;
+  const v=vidFor(sg.tk);
+  if(v&&v.readyState>=2){
+    const want=srcTime(sg,t);
+    if(live){if(v.paused){v.currentTime=Math.max(0,want);v.play().catch(()=>{})}else if(Math.abs(v.currentTime-want)>0.15)v.currentTime=Math.max(0,want);}
+    else if(Math.abs(v.currentTime-want)>0.04)v.currentTime=Math.max(0,want);
+    cover(v)}
+  else card(sg.kind==="line"?strip(sg.it.text):"🎶",sg.kind==="line"?nameOf(sg.who)+(sg.tk?"":" · עוד לא צולם"):(sg.tk?"":"קטע מוזיקלי"));
+  if(live){// keep the others still, and get the next one ready
+    const nx=ss[ss.indexOf(sg)+1];Object.entries(vids).forEach(([k,o])=>{if(o!==v&&!o.paused)o.pause()});
+    if(nx&&nx.tk&&t>nx.s0-1.2){const nv=vidFor(nx.tk);if(nv!==v&&nv.readyState>=1){const w=srcTime(nx,nx.s0);if(Math.abs(nv.currentTime-w)>0.05)nv.currentTime=Math.max(0,w)}}}
+  overlays(sg,t);$("clock").textContent=fmt(t);drawTl(t)}
+function drawTl(t){const c=$("tl"),x=c.getContext("2d"),W=c.width,H=c.height,dur=P.dur||(song&&song.duration)||1;x.clearRect(0,0,W,H);
+  segs().forEach(s=>{const a=W-(s.s1/dur)*W,b=W-(s.s0/dur)*W;x.fillStyle=s.tk?(s.kind==="line"?"#b78bf0":"#5cc58a"):"#4a3a5c";x.fillRect(a+1,6,b-a-2,H-12)});
+  if(t!=null){x.fillStyle="#ffd166";x.fillRect(W-(t/dur)*W-1,0,3,H)}}
+$("tl").onclick=e=>{const r=e.target.getBoundingClientRect(),dur=P.dur||song.duration;const t=(1-(e.clientX-r.left)/r.width)*dur;if(player)playFrom(t);else{drawFrame(t);setTimeout(()=>drawFrame(t),250)}};
+
+/* ---------- playback (preview and export share it) ---------- */
+let player=null;
+function playT(){return player?player.off+(ctx.currentTime-player.T0):0}
+function stop(){if(!player)return;try{player.src.stop()}catch(e){}cancelAnimationFrame(player.raf);Object.values(vids).forEach(v=>v.pause());const p=player;player=null;if(p.done)p.done()}
+$("bStop").onclick=stop;
+async function playFrom(t0,dest,done){
+  stop();await ctx.resume();
+  // seek the first video before the song starts
+  const sg=segs().find(s=>t0>=s.s0&&t0<s.s1);if(sg&&sg.tk){const v=vidFor(sg.tk);await ready(v);v.currentTime=Math.max(0,srcTime(sg,t0));await new Promise(r=>{v.onseeked=r;setTimeout(r,800)})}
+  const src=ctx.createBufferSource();src.buffer=song;if(dest)src.connect(dest);src.connect(ctx.destination);
+  const T0=ctx.currentTime+0.15;src.start(T0,t0);
+  player={src,T0,off:t0,done};
+  const loop=()=>{if(!player)return;const t=playT();if(t>=(P.dur||song.duration)){stop();return}drawFrame(Math.max(t0,t),true);player.raf=requestAnimationFrame(loop)};loop();
+}
+$("bPlay").onclick=()=>playFrom(0);
+function ready(v){return new Promise(r=>{if(v.readyState>=2)return r();v.addEventListener("canplay",()=>r(),{once:true});setTimeout(r,8000)})}
+
+/* ---------- media: every chosen take once, as a local blob ---------- */
+function used(){const m=new Map();segs().forEach(s=>{if(s.tk)m.set(s.tk.key,s)});return m}
+function work(p,t){$("work").hidden=p==null;if(p!=null){$("workBar").style.width=(100*p)+"%";$("workTxt").textContent=t||""}}
+async function fetchAll(){
+  const keys=[...used().keys()].filter(k=>!blobs[k]);let i=0;
+  for(const k of keys){work(i/keys.length,"מוריד צילומים "+(i+1)+"/"+keys.length);const b=await (await fetch(API+"?a=f&k="+encodeURIComponent(k))).blob();blobs[k]=URL.createObjectURL(b);blobs[k+"#b"]=b;
+    if(vids[k]){vids[k].src=blobs[k]}i++}
+  for(const k of used().keys()){const v=vidFor({key:k});await ready(v);durs[k]=v.duration}
+  work(null)}
+
+/* ---------- auto sync: find the song inside each take's own sound ---------- */
+function mono(buf){const a=buf.getChannelData(0);if(buf.numberOfChannels<2)return a;const b=buf.getChannelData(1),m=new Float32Array(a.length);for(let i=0;i<a.length;i++)m[i]=(a[i]+b[i])/2;return m}
+function down(x,sr,to){const r=sr/to,n=Math.floor(x.length/r),o=new Float32Array(n);for(let i=0;i<n;i++){let s=0;const a=Math.floor(i*r),b=Math.floor((i+1)*r);for(let j=a;j<b;j++)s+=x[j];o[i]=s/(b-a)}return o}
+function fft(re,im,inv){const n=re.length;for(let i=1,j=0;i<n;i++){let bit=n>>1;for(;j&bit;bit>>=1)j^=bit;j^=bit;if(i<j){[re[i],re[j]]=[re[j],re[i]];[im[i],im[j]]=[im[j],im[i]]}}
+  for(let len=2;len<=n;len<<=1){const ang=2*Math.PI/len*(inv?1:-1),wr=Math.cos(ang),wi=Math.sin(ang);for(let i=0;i<n;i+=len){let cr=1,ci=0;for(let j=0;j<len/2;j++){const ur=re[i+j],ui=im[i+j],k=i+j+len/2,vr=re[k]*cr-im[k]*ci,vi=re[k]*ci+im[k]*cr;re[i+j]=ur+vr;im[i+j]=ui+vi;re[k]=ur-vr;im[k]=ui-vi;const nr=cr*wr-ci*wi;ci=cr*wi+ci*wr;cr=nr}}}
+  if(inv)for(let i=0;i<n;i++){re[i]/=n;im[i]/=n}}
+// lag k (samples) where clip[n] ~ ref[n+k], searched in [0, maxK]; PHAT weighting keeps the peak sharp in a room
+function gcc(clip,ref,maxK){let n=1;while(n<clip.length+ref.length)n<<=1;
+  const ar=new Float64Array(n),ai=new Float64Array(n),br=new Float64Array(n),bi=new Float64Array(n);ar.set(ref);br.set(clip);fft(ar,ai);fft(br,bi);
+  for(let i=0;i<n;i++){const r=ar[i]*br[i]+ai[i]*bi[i],im=ai[i]*br[i]-ar[i]*bi[i],m=Math.hypot(r,im)+1e-9;ar[i]=r/m;ai[i]=im/m}
+  fft(ar,ai,true);let best=0,bk=0,sum=0;for(let k=0;k<=maxK;k++){const v=ar[k];sum+=Math.abs(v);if(v>best){best=v;bk=k}}
+  return{k:bk,q:best/(sum/(maxK+1)+1e-9)}}
+$("bSync").onclick=async()=>{
+  const list=[...used().values()].filter(s=>s.synced);if(!list.length){toast("אין עדיין צילומים");return}
+  await fetchAll();S.q=S.q||{};const FS=4000,songD=down(songMono,song.sampleRate,FS);let i=0,good=0;
+  for(const s of list){work(i/list.length,"מסנכרן "+(i+1)+"/"+list.length);i++;
+    try{const b=blobs[s.tk.key+"#b"];const buf=await ctx.decodeAudioData(await b.arrayBuffer());const c=down(mono(buf),buf.sampleRate,FS);
+      const est=s.tk.est!=null?s.tk.est:(s.kind==="line"?s.it.rec0:s.s0),W=2.5,a=Math.max(0,est-W);
+      const ref=songD.subarray(Math.floor(a*FS),Math.min(songD.length,Math.floor((est+c.length/FS+W)*FS)));
+      const r=gcc(c,ref,Math.floor(Math.min(2*W,(ref.length-c.length*0.5)/FS)*FS));
+      S.q[s.tk.key]=r.q;if(r.q>3.5){S.off[s.tk.key]=+(a+r.k/FS).toFixed(4);good++}}
+    catch(e){console.warn(e)}}
+  work(null);save();table();toast("סונכרנו "+good+" מתוך "+list.length+(good<list.length?" – את השאר אפשר לכוון ידנית ב−/+":""),4500);
+};
+
+/* ---------- export MP4: the edit is played into a recorder in real time ---------- */
+$("bExport").onclick=async()=>{
+  if(player)stop();await fetchAll();
+  const types=["video/mp4;codecs=avc1.640028,mp4a.40.2","video/mp4;codecs=avc1,mp4a.40.2","video/mp4","video/webm;codecs=vp9,opus","video/webm"];const mime=types.find(t=>MediaRecorder.isTypeSupported(t))||"";
+  const dest=ctx.createMediaStreamDestination(),vs=cv.captureStream(30);
+  const mr=new MediaRecorder(new MediaStream([...vs.getVideoTracks(),...dest.stream.getAudioTracks()]),{mimeType:mime,videoBitsPerSecond:8e6,audioBitsPerSecond:192000});
+  const parts=[];mr.ondataavailable=e=>{if(e.data.size)parts.push(e.data)};
+  const dur=P.dur||song.duration;
+  $("bExport").disabled=true;work(0,"מייצא… משאירים את הלשונית הזו פתוחה וגלויה עד הסוף ("+fmt(dur)+")");
+  const tick=setInterval(()=>work(Math.min(1,playT()/dur),"מייצא… "+fmt(playT())+" / "+fmt(dur)+" · משאירים את הלשונית פתוחה וגלויה"),500);
+  mr.start(1000);
+  await playFrom(0,dest,()=>{clearInterval(tick);mr.onstop=()=>{const b=new Blob(parts,{type:mr.mimeType||mime});const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=safe(P.title)+" - קליפ מהבית."+(/mp4/.test(b.type)?"mp4":"webm");a.click();work(null);$("bExport").disabled=false;toast("✓ הקליפ מוכן")};setTimeout(()=>mr.stop(),400)});
+};
+const safe=s=>String(s).replace(/[\\/:*?"<>|]/g,"").trim()||"clip";
+
+/* ---------- Premiere package: the takes, the song and an FCP7 XML sequence ---------- */
+const FPS=30;
+$("bPremiere").onclick=async()=>{
+  await fetchAll();work(0,"מכין פרויקט פרימייר…");
+  const ss=segs(),files=[],fileOf={},esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+  let fi=0;
+  for(const s of ss){if(!s.tk||fileOf[s.tk.key])continue;fi++;const ext=(s.tk.key.split(".").pop()||"mp4");
+    const label=s.kind==="line"?strip(s.it.text).split(" ").slice(0,4).join(" "):"ריקוד";
+    const name=String(fi).padStart(2,"0")+" - "+safe(label)+" - "+safe(nameOf(s.who))+" - "+s.tk.n+"."+ext;
+    fileOf[s.tk.key]={id:"file-"+fi,name,dur:Math.round((durs[s.tk.key]||30)*FPS),w:s.tk.w||1280,h:s.tk.h||720};files.push({path:"media/"+name,blob:blobs[s.tk.key+"#b"]})}
+  const songName="song."+(P.song.split(".").pop()||"mp3");files.push({path:"media/"+songName,blob:await (await fetch(API+"?a=f&k="+encodeURIComponent(P.song))).blob()});
+  const rate="<rate><timebase>"+FPS+"</timebase><ntsc>FALSE</ntsc></rate>",total=Math.round((P.dur||song.duration)*FPS);
+  const seen={};let ci=0;
+  const vItems=ss.filter(s=>s.tk).map(s=>{const f=fileOf[s.tk.key],st=Math.round(s.s0*FPS),en=Math.round(s.s1*FPS),inn=Math.max(0,Math.round(srcTime(s,s.s0)*FPS));
+    const fx=seen[f.id]?'<file id="'+f.id+'"/>':'<file id="'+f.id+'"><name>'+esc(f.name)+'</name><pathurl>'+esc("media/"+encodeURIComponent(f.name))+'</pathurl>'+rate+'<duration>'+f.dur+'</duration><media><video><samplecharacteristics><width>'+f.w+'</width><height>'+f.h+'</height></samplecharacteristics></video><audio><channelcount>1</channelcount></audio></media></file>';seen[f.id]=1;
+    return '<clipitem id="ci-'+(++ci)+'"><name>'+esc(f.name)+'</name><enabled>TRUE</enabled><duration>'+f.dur+'</duration>'+rate+'<start>'+st+'</start><end>'+en+'</end><in>'+inn+'</in><out>'+(inn+en-st)+'</out>'+fx+(s.kind==="line"?'<comments><mastercomment1>'+esc(nameOf(s.who))+'</mastercomment1><mastercomment2>'+esc(strip(s.it.text))+'</mastercomment2></comments>':'')+'</clipitem>'});
+  const aItem='<clipitem id="ci-song"><name>'+songName+'</name><enabled>TRUE</enabled><duration>'+total+'</duration>'+rate+'<start>0</start><end>'+total+'</end><in>0</in><out>'+total+'</out><file id="file-song"><name>'+songName+'</name><pathurl>media/'+songName+'</pathurl>'+rate+'<duration>'+total+'</duration><media><audio><channelcount>2</channelcount></audio></media></file><sourcetrack><mediatype>audio</mediatype><trackindex>1</trackindex></sourcetrack></clipitem>';
+  const markers=P.lines.map(l=>'<marker><name>'+esc(strip(l.text))+'</name><in>'+Math.round(l.t0*FPS)+'</in><out>-1</out></marker>').join("");
+  const xml='<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE xmeml>\n<xmeml version="4"><sequence id="seq-1"><name>'+esc(P.title)+' - קליפ מהבית</name><duration>'+total+'</duration>'+rate+markers+'<media><video><format><samplecharacteristics>'+rate+'<width>1920</width><height>1080</height><pixelaspectratio>square</pixelaspectratio><fielddominance>none</fielddominance></samplecharacteristics></format><track>'+vItems.join("")+'</track></video><audio><track>'+aItem+'</track></audio></media></sequence></xmeml>';
+  const readme="קליפ מהבית – "+P.title+"\r\n\r\n1. מחלצים את כל התיקייה (ZIP) למקום קבוע במחשב.\r\n2. בפרימייר: File > Import ובוחרים את הקובץ "+safe(P.title)+".xml\r\n3. אם פרימייר שואל איפה הקבצים (Link Media) – בוחרים את הקובץ הראשון בתיקייה media, והשאר נמצאים לבד.\r\n\r\nהרצף: 30 פריימים, 1920x1080. ערוץ וידאו 1 – העריכה האוטומטית, ערוץ אודיו 1 – השיר מהאולפן.\r\nבכל קליפ מופיעים בהערות שם המשתתף והשורה, ועל ציר הזמן יש סמן לכל שורה.\r\nהצילומים עצמם בתיקייה media (כולל הקול המקורי מהטלפון, למקרה שצריך לבדוק סנכרון).\r\n";
+  files.unshift({path:safe(P.title)+".xml",blob:new Blob([xml])},{path:"קרא אותי.txt",blob:new Blob(["\ufeff"+readme])},{path:"edit.json",blob:new Blob([JSON.stringify({title:P.title,fps:FPS,segments:ss.map(s=>({s0:s.s0,s1:s.s1,kind:s.kind,who:nameOf(s.who),file:s.tk?fileOf[s.tk.key].name:null,src_in:s.tk?srcTime(s,s.s0):null,line:s.it?strip(s.it.text):null}))},null,1)])});
+  const zip=await makeZip(files,p=>work(p,"אורז ZIP…"));
+  const a=document.createElement("a");a.href=URL.createObjectURL(zip);a.download=safe(P.title)+" - פרימייר.zip";a.click();work(null);toast("✓ חבילת פרימייר ירדה");
+};
+/* store-only ZIP with UTF-8 names (no compression: videos are already compressed) */
+const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+function crc32(u){let c=0xFFFFFFFF;for(let i=0;i<u.length;i++)c=CRC[(c^u[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0}
+async function makeZip(files,prog){
+  const d=new Date(),DT=[(d.getHours()<<11)|(d.getMinutes()<<5)|(d.getSeconds()>>1),((d.getFullYear()-1980)<<9)|((d.getMonth()+1)<<5)|d.getDate()];
+  const enc=new TextEncoder(),parts=[],central=[];let off=0;
+  for(let i=0;i<files.length;i++){prog&&prog(i/files.length);const f=files[i],data=new Uint8Array(await f.blob.arrayBuffer()),name=enc.encode(f.path),crc=crc32(data);
+    const h=new DataView(new ArrayBuffer(30));h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint16(8,0,true);h.setUint16(10,DT[0],true);h.setUint16(12,DT[1],true);h.setUint32(14,crc,true);h.setUint32(18,data.length,true);h.setUint32(22,data.length,true);h.setUint16(26,name.length,true);
+    parts.push(h.buffer,name,data);
+    const c=new DataView(new ArrayBuffer(46));c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x0800,true);c.setUint16(12,DT[0],true);c.setUint16(14,DT[1],true);c.setUint32(16,crc,true);c.setUint32(20,data.length,true);c.setUint32(24,data.length,true);c.setUint16(28,name.length,true);c.setUint32(42,off,true);
+    central.push(c.buffer,name);off+=30+name.length+data.length}
+  const csize=central.reduce((s,b)=>s+(b.byteLength||b.length),0),e=new DataView(new ArrayBuffer(22));e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,csize,true);e.setUint32(16,off,true);
+  return new Blob([...parts,...central,e.buffer],{type:"application/zip"})}
+start();
+</script>
+</body>
+</html>

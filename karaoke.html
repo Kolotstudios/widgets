@@ -188,7 +188,7 @@ body.locked #fixBox,body.locked [data-step="people"] .row,body.locked [data-step
     <h2>השיר</h2>
     <div><label for="title">שם השיר</label><input type="text" id="title" placeholder="למשל: שיר לבת המצווה של נועה"></div>
     <div><label for="lyrics">מילות השיר</label>
-      <p class="hint">כל שורה בשורה נפרדת, שורה ריקה בין בתים. את הפזמון מגדירים פעם אחת עם הכותרת "פזמון:". בכל מקום שכתוב "פזמון" או "פזמון חוזר" הוא יודבק אוטומטית. אפשר גם לכתוב "x2" בסוף שורה שחוזרת.</p>
+      <p class="hint">כל שורה בשורה נפרדת, שורה ריקה בין בתים. את הפזמון מגדירים פעם אחת עם הכותרת "פזמון:". בכל מקום שכתוב "פזמון" או "פזמון חוזר" הוא יודבק אוטומטית. אפשר גם לכתוב "x2" בסוף שורה שחוזרת. אם המילים הגיעו בלי סדר (בלוק אחד או שורות ארוכות) – מעלים את הגייד ולוחצים "🧹 סדר לי את המילים לפי הגייד", בלי לשנות אף מילה.</p>
       <textarea id="lyrics" placeholder="בית 1:&#10;שורה ראשונה&#10;שורה שנייה&#10;&#10;פזמון:&#10;שורה של הפזמון&#10;עוד שורה&#10;&#10;בית 2:&#10;...&#10;&#10;פזמון חוזר"></textarea></div>
     <div><label>הגייד (קובץ שמע)</label>
       <div class="drop" id="drop" tabindex="0">לחצו לבחירת קובץ או גררו לכאן (mp3, wav, m4a)</div>
@@ -849,21 +849,83 @@ async function voiceWav(buf){const sr=16000,n=Math.ceil(buf.duration*sr);const o
 const b64=blob=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]);r.onerror=()=>rej(r.error);r.readAsDataURL(blob)});
 function whisperPrompt(){const seen=new Set(),out=[];let len=0;for(const l of P.lines){if(seen.has(l.text))continue;seen.add(l.text);if(len+l.text.length>600)break;out.push(l.text);len+=l.text.length+1}return out.join('\n')}
 let autoBusy=false;
-async function autoAlign(opt){opt=opt||{};if(autoBusy)return;if(!audioBuf){if(opt.silent)throw new Error('חסר גייד');return toast('קודם מעלים גייד')}if(!P.lines.length){if(opt.silent)throw new Error('חסרות מילים');return toast('קודם מדביקים מילים')}
+async function autoAlign(opt){opt=opt||{};if(autoBusy)return;LASTCHK={block:[],info:[]};if(!audioBuf){if(opt.silent)throw new Error('חסר גייד');return toast('קודם מעלים גייד')}if(!P.lines.length){if(opt.silent)throw new Error('חסרות מילים');return toast('קודם מדביקים מילים')}
  if(!API||API.indexOf('http')!==0)return toast('הזיהוי האוטומטי עוד לא חובר');
  if(!opt.silent&&P.lines.some(l=>l.t!=null)&&!await yes('הזיהוי יחליף את המיקומים הקיימים של כל השורות. להמשיך?'))return;
  let pass=opt.u?'-':lsGet('kk_pass');if(!pass){try{const pg=await api({action:'ping'});if(!pg.admin||!pg.whisper){openSetup();return toast('קודם מגדירים את הזיהוי (פעם אחת)')}}catch(e){}pass=((await askText('סיסמת צוות:',{password:true,ok:'כניסה'}))||'').trim();if(!pass)return}
  const msg=s=>{$('autoMsg').textContent=s;if(opt.onMsg)opt.onMsg(s)};autoBusy=true;$('autoBtn').disabled=true;
  try{msg('מכין את השמע…');const wav=await voiceWav(audioBuf);if(wav.size>24e6)throw new Error('הגייד ארוך מדי לזיהוי (מעל 12 דקות)');
-  msg('מזהה את השירה… (בערך חצי דקה)');const r=await api({action:opt.u?'kk_u_transcribe':'transcribe',pass,u:opt.u,audio:await b64(wav),mime:'audio/wav',name:(P.title||'guide')+'.wav',prompt:whisperPrompt()});
-  if(!r.ok){if(!opt.u&&/סיסמה/.test(r.error||''))lsSet('kk_pass','');throw new Error(r.error||'שגיאה')}if(!opt.u)lsSet('kk_pass',pass);
-  if(!r.words||!r.words.length)throw new Error('לא זוהתה שירה בגייד');
-  const res=alignWords(P.lines.map(l=>l.text),r.words,audioBuf.duration);res.forEach((x,k)=>{const l=P.lines[k];l.t=x.t;l.e=x.e;l.cf=x.cf});
+  let words=WCACHE.blob===audioBlob&&WCACHE.words?WCACHE.words:null;
+  if(!words){msg('מזהה את השירה… (בערך חצי דקה)');const r=await api({action:opt.u?'kk_u_transcribe':'transcribe',pass,u:opt.u,audio:await b64(wav),mime:'audio/wav',name:(P.title||'guide')+'.wav',prompt:whisperPrompt()});
+   if(!r.ok){if(!opt.u&&/סיסמה/.test(r.error||''))lsSet('kk_pass','');throw new Error(r.error||'שגיאה')}if(!opt.u)lsSet('kk_pass',pass);
+   if(!r.words||!r.words.length)throw new Error('לא זוהתה שירה בגייד');words=r.words;WCACHE={blob:audioBlob,words}}
+  // messy lyrics (one long block, or lines far longer than sung phrases): re-break them by the guide first, keeping the exact wording
+  if(opt.tidy||lyricsMessy()){const t=tidyLyrics($('lyrics').value,words);if(t&&t.changed){P.lyricsBefore=$('lyrics').value;$('lyrics').value=t.text;reparse();msg(`🧹 המילים סודרו ל־${t.lines} שורות לפי הגייד (בלי לשנות אף מילה)`);if(opt.tidyOnly)return 0}
+   else if(opt.tidyOnly){msg(t?'המילים כבר מחולקות נכון לפי הגייד – לא שיניתי כלום':'לא שיניתי: המילים כבר מסודרות עם כותרות (פזמון/בית), או שרובן לא נשמעות בגייד');return 0}}
+  const res=alignWords(P.lines.map(l=>l.text),words,audioBuf.duration);res.forEach((x,k)=>{const l=P.lines[k];l.t=x.t;l.e=x.e;l.cf=x.cf});
   cur=P.lines.length;sel=-1;save();view0=Math.max(0,P.lines[0].t-2);clampView();renderSync();
-  const low=res.filter(x=>x.cf<0.5).length;msg(low?`✓ מוקם. ${low} שורות מסומנות ב־⚠ כדאי לבדוק`:'✓ כל השורות מוקמו');return low}
+  LASTCHK=lyricCheck(P.lines.map(l=>l.text),words,res);showCheck(LASTCHK);
+  const low=res.filter(x=>x.cf<0.5).length;msg((low?`✓ מוקם. ${low} שורות מסומנות ב־⚠ כדאי לבדוק`:'✓ כל השורות מוקמו')+(LASTCHK.block.length?` · ${LASTCHK.block.length} ממצאים בבדיקת ההתאמה`:''));return low}
  catch(e){msg('✗ '+(e.message||e));if(opt.silent)throw e}
  finally{autoBusy=false;$('autoBtn').disabled=false}}
 $('autoBtn').onclick=autoAlign;
+// ---------- lyrics tidy + match check (24/12/2026) ----------
+// Whisper words are cached per guide, so tidying and placing call the server once.
+let WCACHE={blob:null,words:null},LASTCHK={block:[],info:[]};
+function lyricTokens(raw){return String(raw||'').replace(/\r/g,'').split('\n').map(l=>l.trim()).filter(l=>l&&!header(l)&&!isDirection(l)).join(' ').split(/\s+/).filter(Boolean)}
+function lyricsMessy(){const ls=String($('lyrics').value||'').split('\n').map(l=>l.trim()).filter(l=>l&&!header(l));if(!ls.length)return false;
+ const wc=ls.map(l=>l.split(/\s+/).length);const tot=wc.reduce((a,b)=>a+b,0);return (ls.length<=2&&tot>=14)||wc.some(n=>n>=16)||(tot/ls.length>11)}
+// word-level alignment of text tokens to the recognised words: returns the matched word index per token (or -1)
+function alignTokens(toks,words){const L=toks.map(normW),Wd=words.map(w=>normW(w[0]));const M=L.length,N=Wd.length;if(!M||!N)return L.map(()=>-1);
+ const G=-0.45,at=(i,j)=>i*(N+1)+j,S=new Float32Array((M+1)*(N+1)),B=new Uint8Array((M+1)*(N+1));
+ const sc=(i,j)=>{if(!L[i]||!Wd[j])return -1;const s=simW(L[i],Wd[j]);return s>=0.99?2:s>=0.75?1.4:s>=0.55?0.7:s>=0.4?0:-1};
+ for(let i=1;i<=M;i++){S[at(i,0)]=i*G;B[at(i,0)]=1}for(let j=1;j<=N;j++){S[at(0,j)]=j*G*0.5;B[at(0,j)]=2}
+ for(let i=1;i<=M;i++)for(let j=1;j<=N;j++){const d=S[at(i-1,j-1)]+sc(i-1,j-1),u=S[at(i-1,j)]+G,l=S[at(i,j-1)]+G*0.6;if(d>=u&&d>=l){S[at(i,j)]=d;B[at(i,j)]=0}else if(u>=l){S[at(i,j)]=u;B[at(i,j)]=1}else{S[at(i,j)]=l;B[at(i,j)]=2}}
+ const out=new Array(M).fill(-1);out.strong=new Array(M).fill(false);let i=M,j=N;while(i>0&&j>0){const b=B[at(i,j)];if(b===0){const v=sc(i-1,j-1);if(v>=0.7){out[i-1]=j-1;out.strong[i-1]=v>=1.4}i--;j--}else if(b===1)i--;else j--}return out}
+// re-break the text into sung phrases: a new line at a pause in the singing, a blank line at a long pause; the wording stays exactly as typed
+function tidyLyrics(raw,words){if(String(raw||'').split('\n').some(l=>l.trim()&&header(l.trim())))return null; // has "פזמון:" etc. – the staff already structured it
+ const toks=lyricTokens(raw);if(toks.length<4)return null;const m=alignTokens(toks,words);
+ const matched=m.filter(x=>x>=0).length;if(matched<toks.length*0.4)return null; // too far from the guide: don't guess
+ const lines=[];let cur=[],gapAfterPrev=0;
+ const gapAfter=k=>{const a=m[k];if(a<0)return 0;let b=-1;for(let q=k+1;q<toks.length;q++)if(m[q]>=0){b=m[q];break}if(b<0)return 0;return Math.max(0,(+words[b][1])-(+words[a][2]))};
+ for(let k=0;k<toks.length;k++){cur.push(toks[k]);const g=gapAfter(k),n=cur.length;const last=k===toks.length-1;
+  const brk=last||(g>=0.55&&n>=2)||(g>=0.3&&n>=7)||n>=11||(/[.!?]$/.test(toks[k])&&n>=3);
+  if(brk){lines.push({t:cur.join(' '),stanza:g>=2.2});cur=[]}}
+ // never leave a single word alone on a line: glue it to its neighbour
+ for(let i=lines.length-1;i>=0;i--){if(lines[i].t.split(' ').length===1&&lines.length>1){if(i>0){lines[i-1].t+=' '+lines[i].t;lines[i-1].stanza=lines[i].stanza;lines.splice(i,1)}else{lines[1].t=lines[0].t+' '+lines[1].t;lines.splice(0,1)}}}
+ let text='';lines.forEach((l,i)=>{text+=l.t+(i<lines.length-1?(l.stanza?'\n\n':'\n'):'')});
+ const flat=x=>String(x||'').split('\n').map(l=>l.trim()).filter(Boolean).join('\n');
+ return {text,changed:flat(text)!==flat(raw),lines:lines.length}}
+// compare the text with what was actually sung
+function lyricCheck(lines,words,res){const block=[],info=[];const toks=[],tokLine=[];lines.forEach((l,li)=>l.split(/\s+/).filter(Boolean).forEach(w=>{toks.push(w);tokLine.push(li)}));
+ const m=alignTokens(toks,words);const used=new Set(m.filter((x,k)=>x>=0&&m.strong[k]));const fmtT=t=>{t=Math.max(0,+t||0);return Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')};
+ // 1) sung passages that have no text (a missing verse, a chorus sung again, a changed line)
+ let run=[];const flush=()=>{if(run.length>=4){const a=words[run[0]],b=words[run[run.length-1]];if((+b[2])-(+a[1])>=2.2){const heard=run.map(j=>words[j][0]).join(' ');
+   // does it sound like a stanza that is already in the text? (chorus sung again without "פזמון חוזר")
+   let best=0;const hn=run.map(j=>normW(words[j][0]));const stz={};P.lines.forEach((l,i)=>{const k=l.st;(stz[k]=stz[k]||[]).push(...l.text.split(/\s+/).map(normW))});
+   Object.values(stz).forEach(ws=>{const set=new Set(ws);const hit=hn.filter(x=>set.has(x)).length/hn.length;if(hit>best)best=hit});
+   block.push(`בין ${fmtT(a[1])} ל־${fmtT(b[2])} שרו קטע שלא מופיע במילים${best>=0.6?' – נשמע כמו חזרה על בית/פזמון שכבר כתוב (אולי חסר "פזמון חוזר")':''}: "${heard.slice(0,80)}${heard.length>80?'…':''}"`)}}run=[]};
+ // a single matched word inside a long unmatched passage does not split it (Whisper repeats common words)
+ let hold=[];words.forEach((w,j)=>{if(!normW(w[0]))return;if(used.has(j)){hold.push(j);if(hold.length>=2){flush();hold=[]}}else{if(hold.length){if(run.length)run.push(...hold);hold=[]}run.push(j)}});flush();
+ // 2) lines that were not heard at all, or that sit out of order
+ lines.forEach((l,li)=>{const idx=toks.map((_,k)=>tokLine[k]===li?k:-1).filter(k=>k>=0);const hit=idx.filter(k=>m[k]>=0).length;
+  const strong=idx.filter(k=>m[k]>=0&&m.strong[k]).length;
+  if(idx.length>=2&&(hit===0||(idx.length>=3&&strong/idx.length<0.34)))block.push(`שורה ${li+1} לא נשמעה בגייד (או נשמעה אחרת לגמרי): "${l.slice(0,60)}"`);
+  else if(idx.length>=3&&hit/idx.length<0.5&&res[li]&&res[li].cf<0.5)info.push(`שורה ${li+1}: רוב המילים לא נשמעו כמו שכתוב – כדאי לבדוק כתיב/נוסח: "${l.slice(0,60)}"`)});
+ // 3) the same word written in two spellings (names especially)
+ const seen=new Map();toks.forEach(w=>{const n=normW(w);if(n.length>=3&&!seen.has(n))seen.set(n,w.replace(/[^\u0590-\u05FFa-zA-Z0-9']/g,''))});const keys=[...seen.keys()],pairs=[];
+ for(let a=0;a<keys.length;a++)for(let b=a+1;b<keys.length;b++){const x=keys[a],y=keys[b];if(Math.abs(x.length-y.length)>1||Math.max(x.length,y.length)<4)continue;const s=1-lev(x,y)/Math.max(x.length,y.length);const mat=(()=>{const [lo,sh]=x.length>y.length?[x,y]:[y,x];if(lo.length!==sh.length+1)return false;for(let q=0;q<lo.length;q++)if(/[וי]/.test(lo[q])&&lo.slice(0,q)+lo.slice(q+1)===sh)return true;return false})();if((s>=0.8||mat)&&s<1&&x.replace(/^[והבלשמכ]/,'')!==y&&y.replace(/^[והבלשמכ]/,'')!==x)pairs.push(`"${seen.get(x)}" / "${seen.get(y)}"`)}
+ if(pairs.length)info.push('אותה מילה בשני כתיבים (בדקו שמות): '+pairs.slice(0,6).join(', '));
+ return {block,info}}
+function showCheck(c){let box=$('chkBox');if(!box){box=document.createElement('div');box.id='chkBox';box.style.cssText='border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--bg);display:grid;gap:6px';$('autoMsg').closest('.row').after(box)}
+ if(!c.block.length&&!c.info.length){box.innerHTML='<b>✓ בדיקת התאמה: המילים תואמות למה ששרו בגייד</b>';return}
+ box.innerHTML=`<b>${c.block.length?'⚠ בדיקת התאמה – צריך לבדוק לפני שליחה ללקוח':'בדיקת התאמה – הערות'}</b>`+c.block.map(x=>`<div class="warn small">• ${esc(x)}</div>`).join('')+c.info.map(x=>`<div class="hint small">• ${esc(x)}</div>`).join('')+(P.lyricsBefore?'<div><button class="small" id="tidyUndo">↩ החזרת המילים כמו שהודבקו</button></div>':'');
+ const u=$('tidyUndo');if(u)u.onclick=()=>{$('lyrics').value=P.lyricsBefore;P.lyricsBefore='';reparse();toast('המילים הוחזרו. לוחצים שוב "זיהוי אוטומטי"');u.remove()}}
+(function(){const b=document.createElement('button');b.className='small';b.id='tidyBtn';b.textContent='🧹 סדר לי את המילים לפי הגייד';b.title='מדביקים את המילים בכל צורה – המערכת תחלק אותן לשורות לפי השירה בגייד, בלי לשנות אף מילה';
+ const msg=document.createElement('span');msg.className='hint small';msg.id='tidyMsg';const row=document.createElement('div');row.className='row';row.append(b,msg);$('parseMsg').before(row);
+ b.onclick=async()=>{if(!audioBuf)return toast('קודם מעלים גייד');if(!$('lyrics').value.trim())return toast('קודם מדביקים מילים');
+  b.disabled=true;try{await autoAlign({silent:true,tidy:true,tidyOnly:true,onMsg:s=>{msg.textContent=s}});if(P.lyricsBefore)msg.innerHTML+=' · <a href="#" id="tidyUndo2">ביטול</a>';const u=$('tidyUndo2');if(u)u.onclick=e=>{e.preventDefault();$('lyrics').value=P.lyricsBefore;P.lyricsBefore='';reparse();msg.textContent='המילים הוחזרו'}}
+  catch(e){msg.textContent='✗ '+(e.message||e)}finally{b.disabled=false}}})();
 async function openSetup(){$('setupBox').hidden=false;$('suMsg').textContent='בודק…';try{const r=await api({action:'ping'});$('suOldRow').hidden=!r.admin;$('suMsg').textContent=r.admin&&r.whisper?'הזיהוי כבר מוגדר. אפשר לעדכן מפתח או סיסמה.':''}catch(e){$('suMsg').textContent=''}}
 $('setupOpen').onclick=openSetup;$('suCancel').onclick=()=>{$('setupBox').hidden=true};
 $('suSave').onclick=async()=>{const key=$('suKey').value.trim(),np=$('suPass').value.trim();if(key&&!/^sk-/.test(key))return $('suMsg').textContent='המפתח צריך להתחיל ב־sk-';if(np.length<6)return $('suMsg').textContent='סיסמה של 6 תווים לפחות';
@@ -996,6 +1058,7 @@ $('intakeBtn').onclick=()=>{showPanel(`<b>📥 גייד חדש ללקוח</b><p 
    say('שומר ויוצר לינק…');const body={action:'kk_save',k:'',meta:{name,orderId:id,recDate:$('iDate').value||'',product:meta.product,maxP:meta.maxP,minP:meta.minP},project:projData(),audio:await b64(audioBlob),mime:audioBlob.type||'audio/mpeg'};
    const r=await staffApi(body);if(!r.ok)throw new Error(r.error);P.cloud={k:r.k,name,orderId:id,recDate:body.meta.recDate};audioDirty=false;save();DB.put('audio',audioBlob);renderStaffBar();
    const placed=P.lines.every(l=>l.t!=null);
+   if(LASTCHK.block.length){say(`⚠ בדיקת ההתאמה מצאה ${LASTCHK.block.length} ממצאים – הלינק נוצר אבל לא נשלח.\n`+LASTCHK.block.join('\n'));hidePanel();show(1);toast('יש ממצאים בבדיקת ההתאמה');return}
    if(low||!placed){say(`⚠ ${low} שורות לא זוהו בוודאות – הלינק נוצר אבל לא נשלח.\nבודקים את השורות המסומנות ב־⚠ בסנכרון, ואז "☁ שמירה ולינק ללקוח" ← "שליחה ללקוח".`);hidePanel();show(1);toast('יש שורות לבדיקה בסנכרון');return}
    if(!$('iSend').checked){say('✓ הלינק נוצר (לא נשלח). אפשר לשלוח מ"☁ שמירה ולינק ללקוח".');return}
    say('שולח ללקוח…');const s=await staffApi({action:'kk_send',k:r.k});if(!s.ok)throw new Error(s.error);say(s.already?'הלינק כבר נשלח ללקוח בעבר.':'✓ הלינק נשלח ללקוח בוואטסאפ.');
@@ -1016,7 +1079,7 @@ $('uGo').onclick=async()=>{const say=s=>{$('uMsg').textContent=s};const phone=$(
   if(o.found!==1)review.push(o.found>1?'נמצאו כמה הזמנות לטלפון הזה':'לא נמצאה הזמנת קליפ לטלפון הזה');
   say('טוען את הגייד…');Object.assign(P,{title:$('uTitle').value.trim()||name,lyrics:ly,lines:[],bpm:0,beat0:0,people:[],assign:{},bg:{type:'theme',v:'party'},ratio:'h',img:null});
   $('title').value=P.title;$('lyrics').value=ly;reparse();if(!P.lines.length)throw new Error('לא הצלחתי לקרוא את המילים');P.bg.v=suggestTheme();await setAudio(f,true);if(!audioBuf)throw new Error('לא הצלחתי לקרוא את קובץ הגייד (mp3 / wav)');
-  const low=await autoAlign({silent:true,u:UPK,onMsg:s=>say(s)});if(low)review.push(low+' שורות לא זוהו בוודאות');if(!P.lines.every(l=>l.t!=null))review.push('יש שורות שלא מוקמו');
+  const low=await autoAlign({silent:true,u:UPK,onMsg:s=>say(s)});if(low)review.push(low+' שורות לא זוהו בוודאות');if(LASTCHK.block.length)review.push('בדיקת התאמה: '+LASTCHK.block.length+' ממצאים');if(!P.lines.every(l=>l.t!=null))review.push('יש שורות שלא מוקמו');
   say('שומר…');const s=await api({action:'kk_u_save',u:UPK,meta:{name:o.found===1&&o.name?o.name:name,phone,orderId:o.orderId||'',recDate:o.date||'',product:o.product||'',maxP:o.maxP||0,minP:o.minP||0,review:review.join(' · ')},project:projData(),audio:await b64(audioBlob),mime:audioBlob.type||'audio/mpeg'});
   if(!s.ok)throw new Error(s.error);
   if(review.length){say(`✓ הגייד נקלט.\nהלינק ללקוח/ה עוד לא נשלח: ${review.join(', ')}.\nהצוות קיבל התראה ויבדוק.`);return}
